@@ -36,6 +36,7 @@ export default async function UnifiedReportsPage() {
   let prosecutions: any[] = [];
   let specialties: any[] = [];
   let rawDoctors: any[] = [];
+  let rawPayments: any[] = [];
 
   try {
     const res = await Promise.all([
@@ -91,6 +92,12 @@ export default async function UnifiedReportsPage() {
           _count: { select: { reviewAssignments: true } },
         },
       }),
+      prisma.payment.findMany({
+        select: {
+          status: true,
+          amount: true,
+        },
+      }),
     ]);
 
     cases = res[0] || [];
@@ -98,6 +105,7 @@ export default async function UnifiedReportsPage() {
     prosecutions = res[2] || [];
     specialties = res[3] || [];
     rawDoctors = res[4] || [];
+    rawPayments = res[5] || [];
   } catch (err) {
     console.error("Error fetching unified reports data:", err);
   }
@@ -289,6 +297,21 @@ export default async function UnifiedReportsPage() {
     .sort((a, b) => b.total - a.total)
     .slice(0, 9);
 
+  const paidPayments = rawPayments.filter((p: any) => p.status === "PAID");
+  const notPaidPayments = rawPayments.filter((p: any) => p.status === "NOT_PAID");
+  const paidAmount = paidPayments.reduce((s: number, p: any) => s + Number(p.amount || 0), 0);
+  const notPaidAmount = notPaidPayments.reduce((s: number, p: any) => s + Number(p.amount || 0), 0);
+  const totalAmount = paidAmount + notPaidAmount;
+  const financeSummary = {
+    totalCount: rawPayments.length,
+    paidCount: paidPayments.length,
+    notPaidCount: notPaidPayments.length,
+    paidAmount,
+    notPaidAmount,
+    totalAmount,
+    collectionRate: totalAmount > 0 ? Number(((paidAmount / totalAmount) * 100).toFixed(1)) : 0,
+  };
+
   return (
     <UnifiedReportsClient
       initialCases={unifiedCases}
@@ -298,6 +321,7 @@ export default async function UnifiedReportsPage() {
       topDoctors={topDoctors}
       topCompletedCommittees={topCompletedCommittees}
       committeeTopSpecialties={committeeTopSpecialties}
+      financeSummary={financeSummary}
       userRole={userRole}
     />
   );

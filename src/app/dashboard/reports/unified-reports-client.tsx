@@ -40,6 +40,8 @@ import {
   SubCommitteeWorkloadItem,
   ProsecutionStat,
 } from "@/components/analytics/AnalyticsCharts";
+import { UnifiedPrintLayout } from "@/components/reports/UnifiedPrintLayout";
+import { ExecutiveSummaryPrintReport } from "@/components/reports/ExecutiveSummaryPrintReport";
 import { formatDate, formatNumber } from "@/lib/formatters";
 import { createEmptyFindingsCounts, SubCommitteeFinding } from "@/lib/subcommittee-findings";
 
@@ -101,6 +103,15 @@ interface UnifiedReportsClientProps {
   topDoctors: DoctorStat[];
   topCompletedCommittees: CommitteeCompletionStat[];
   committeeTopSpecialties: CommitteeSpecialtyStat[];
+  financeSummary?: {
+    totalCount: number;
+    paidCount: number;
+    notPaidCount: number;
+    paidAmount: number;
+    notPaidAmount: number;
+    totalAmount: number;
+    collectionRate: number;
+  };
   userRole?: string;
 }
 
@@ -127,12 +138,26 @@ export function UnifiedReportsClient({
   topDoctors,
   topCompletedCommittees,
   committeeTopSpecialties,
+  financeSummary,
 }: UnifiedReportsClientProps) {
   // الفلاتر التفاعلية
   const [selectedYear, setSelectedYear] = useState<string>("ALL");
   const [selectedType, setSelectedType] = useState<string>("ALL");
   const [selectedSubCommittee, setSelectedSubCommittee] = useState<string>("ALL");
   const [selectedStatus, setSelectedStatus] = useState<string>("ALL");
+  const [printExecutive, setPrintExecutive] = useState(false);
+
+  const handlePrintExecutiveSummary = () => {
+    setPrintExecutive(true);
+    const reset = () => {
+      setPrintExecutive(false);
+      window.removeEventListener("afterprint", reset);
+    };
+    window.addEventListener("afterprint", reset);
+    setTimeout(() => {
+      window.print();
+    }, 150);
+  };
 
   const yearsAvailable = useMemo(() => {
     const years = Array.from(new Set(initialCases.map((c) => c.caseYear))).sort((a, b) => b - a);
@@ -358,7 +383,8 @@ export function UnifiedReportsClient({
     : 0;
 
   return (
-    <div className="space-y-6 font-body pb-12">
+    <>
+    <div className={printExecutive ? "space-y-6 font-body pb-12 print:hidden" : "space-y-6 font-body pb-12"}>
       {/* ─── الهيدر وأدوات التصدير والطباعة ─── */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-200 pb-5">
         <div>
@@ -380,7 +406,20 @@ export function UnifiedReportsClient({
         <div className="flex items-center gap-2.5 flex-wrap">
           <button
             type="button"
-            onClick={() => window.print()}
+            onClick={handlePrintExecutiveSummary}
+            className="inline-flex items-center gap-2 h-9 px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-xs transition-colors"
+            title="طباعة تقرير ملخص عام بالرسوم البيانية ومعدلات التسجيل والإنجاز والتحصيل للعرض على السيد الأمين العام"
+          >
+            <Printer className="w-4 h-4 text-amber-300" />
+            <span>طباعة الملخص العام للأمين العام</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setPrintExecutive(false);
+              setTimeout(() => window.print(), 60);
+            }}
             className="inline-flex items-center gap-2 h-9 px-3.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold border border-slate-200 shadow-xs transition-colors"
           >
             <Printer className="w-4 h-4 text-slate-500" />
@@ -1003,5 +1042,60 @@ export function UnifiedReportsClient({
         )}
       </div>
     </div>
+    {printExecutive && (
+      <div className="hidden print:block">
+        <UnifiedPrintLayout
+          title="التقرير التنفيذي العام (معدلات التسجيل والإنجاز والتحصيل) — للعرض على السيد الأمين العام"
+          filterSummary={`السنة: ${selectedYear === "ALL" ? "الكل" : selectedYear} | النوع: ${selectedType === "ALL" ? "الكل" : selectedType} | اللجنة: ${selectedSubCommittee === "ALL" ? "الكل" : selectedSubCommittee}`}
+          totalCount={filteredCases.length}
+          globalTotal={initialCases.length}
+          orientation="landscape"
+        >
+          <ExecutiveSummaryPrintReport
+            data={{
+              totalCases: filteredCases.length,
+              globalTotalCases: initialCases.length,
+              typeBreakdown: {
+                COMPLAINT: filteredCases.filter((c) => c.registrationType === "COMPLAINT").length,
+                CASE: filteredCases.filter((c) => c.registrationType === "CASE").length,
+                REPORT: filteredCases.filter((c) => c.registrationType === "REPORT").length,
+              },
+              stageBreakdown: {
+                REGISTERED: filteredCases.filter((c) => c.status === "REGISTERED").length,
+                UNDER_SUBCOMMITTEE_REVIEW: filteredCases.filter((c) => c.status === "UNDER_SUBCOMMITTEE_REVIEW").length,
+                PENDING_SUPREME_REVIEW: filteredCases.filter((c) => c.status === "PENDING_SUPREME_REVIEW").length,
+                REFERRED_FOR_REVIEW: filteredCases.filter((c) => c.status === "REFERRED_FOR_REVIEW").length,
+                APPROVED: filteredCases.filter((c) => c.status === "APPROVED").length,
+                CLOSED: filteredCases.filter((c) => c.status === "CLOSED").length,
+              },
+              governorateBreakdown: [],
+              prosecutionBreakdown: dynamicProsecutions.list.map((p) => ({
+                name: p.name,
+                total: p.count,
+                percent: p.percentage,
+              })),
+              subCommitteeBreakdown: dynamicSubCommitteesWorkload
+                .filter((s) => s.totalCases > 0)
+                .map((s) => ({
+                  name: s.name,
+                  total: s.totalCases,
+                  completed: s.completedCases,
+                  pending: s.inReviewCases,
+                  rate: s.totalCases > 0 ? Math.round((s.completedCases / s.totalCases) * 100) : 0,
+                }))
+                .sort((a, b) => b.total - a.total),
+              specialtyBreakdown: dynamicSpecialties.list.map((sp) => ({
+                name: sp.name,
+                count: sp.count,
+                percent: sp.percentage,
+              })),
+              classifiedCasesCount: dynamicSpecialties.totalClassifiedCases,
+              financeSummary,
+            }}
+          />
+        </UnifiedPrintLayout>
+      </div>
+    )}
+    </>
   );
 }

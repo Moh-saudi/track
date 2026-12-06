@@ -327,7 +327,7 @@ export async function GET(req: NextRequest) {
     todayEnd.setHours(23, 59, 59, 999);
 
     // ─── استعلام شامل لكافة السجلات بدون تقييد Cloudflare السابق ───
-    const [filteredCases, globalTotalCasesCount, globalTodayCasesCount, usersList, subCommitteesList, allDbCasesForMetadata] = await Promise.all([
+    const [filteredCases, globalTotalCasesCount, globalTodayCasesCount, usersList, subCommitteesList, allDbCasesForMetadata, rawPayments] = await Promise.all([
       prisma.case.findMany({
         where,
         orderBy: { createdAt: "desc" },
@@ -360,6 +360,7 @@ export async function GET(req: NextRequest) {
           partialProsecutionRel: { select: { id: true, name: true } },
           createdBy: { select: { id: true, fullName: true, email: true, role: true } },
           subCommittee: { select: { id: true, name: true } },
+          specialties: { select: { specialty: { select: { id: true, name: true } } } },
         },
         take: 5000,
       }).catch((e) => {
@@ -387,6 +388,12 @@ export async function GET(req: NextRequest) {
           caseYear: true,
           incomingDate: true,
           createdAt: true,
+        },
+      }).catch(() => []),
+      prisma.payment.findMany({
+        select: {
+          status: true,
+          amount: true,
         },
       }).catch(() => []),
     ]);
@@ -563,6 +570,64 @@ export async function GET(req: NextRequest) {
       }))
       .sort((a, b) => b.total - a.total);
 
+    // ─── 3. التقرير العددي للجان الفرعية (SubCommittees Breakdown) ───
+    const subComMap: Record<string, { id: string; name: string; total: number; completed: number; pending: number; rate: number }> = {};
+    filteredCases.forEach((c: any) => {
+      if (!c.subCommitteeId || !c.subCommittee?.name) return;
+      const sid = c.subCommitteeId;
+      if (!subComMap[sid]) {
+        subComMap[sid] = { id: sid, name: c.subCommittee.name, total: 0, completed: 0, pending: 0, rate: 0 };
+      }
+      subComMap[sid].total++;
+      if (["PENDING_SUPREME_REVIEW", "REFERRED_FOR_REVIEW", "APPROVED", "CLOSED"].includes(c.status)) {
+        subComMap[sid].completed++;
+      } else {
+        subComMap[sid].pending++;
+      }
+    });
+    const subCommitteeBreakdown = Object.values(subComMap)
+      .map((s) => ({
+        ...s,
+        rate: s.total > 0 ? Math.round((s.completed / s.total) * 100) : 0,
+      }))
+      .sort((a, b) => b.total - a.total);
+
+    // ─── 4. التقرير العددي للتخصصات الطبية (Specialties Breakdown) ───
+    const specMap: Record<string, { name: string; count: number; percent: number }> = {};
+    let classifiedCasesCount = 0;
+    filteredCases.forEach((c: any) => {
+      const specs = Array.isArray(c.specialties) ? c.specialties : [];
+      if (specs.length > 0) classifiedCasesCount++;
+      specs.forEach((cs: any) => {
+        const sName = cs?.specialty?.name;
+        if (!sName) return;
+        if (!specMap[sName]) specMap[sName] = { name: sName, count: 0, percent: 0 };
+        specMap[sName].count++;
+      });
+    });
+    const specialtyBreakdown = Object.values(specMap)
+      .map((sp) => ({
+        ...sp,
+        percent: totalFiltered > 0 ? Number(((sp.count / totalFiltered) * 100).toFixed(1)) : 0,
+      }))
+      .sort((a, b) => b.count - a.count);
+
+    // ─── 5. ملخص التحصيل والمستحقات المالية (Finance / Collection Summary) ───
+    const paidPayments = (rawPayments || []).filter((p: any) => p.status === "PAID");
+    const notPaidPayments = (rawPayments || []).filter((p: any) => p.status === "NOT_PAID");
+    const paidAmount = paidPayments.reduce((sum: number, p: any) => sum + Number(p.amount || 0), 0);
+    const notPaidAmount = notPaidPayments.reduce((sum: number, p: any) => sum + Number(p.amount || 0), 0);
+    const totalAmount = paidAmount + notPaidAmount;
+    const financeSummary = {
+      totalCount: (rawPayments || []).length,
+      paidCount: paidPayments.length,
+      notPaidCount: notPaidPayments.length,
+      paidAmount,
+      notPaidAmount,
+      totalAmount,
+      collectionRate: totalAmount > 0 ? Number(((paidAmount / totalAmount) * 100).toFixed(1)) : 0,
+    };
+
     return NextResponse.json({
       metrics: {
         globalTotalCases, // إجمالي بدون فلتر وبدون مراحل
@@ -577,6 +642,10 @@ export async function GET(req: NextRequest) {
       stageBreakdown,
       governorateBreakdown,
       prosecutionNumerical,
+      subCommitteeBreakdown,
+      specialtyBreakdown,
+      classifiedCasesCount,
+      financeSummary,
       prosecutions,
       subCommitteesList,
       governoratesList: EGYPT_GOVERNORATES,

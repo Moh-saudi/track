@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { formatDate, formatDateTime, formatNumber } from "@/lib/formatters";
 import { generateStyledProtectedExcel } from "@/lib/excel-export";
 import { UnifiedPrintLayout } from "@/components/reports/UnifiedPrintLayout";
+import { ExecutiveSummaryPrintReport } from "@/components/reports/ExecutiveSummaryPrintReport";
 import { OFFICIAL_PROSECUTIONS_LIST } from "@/lib/constants/prosecutions";
 import {
   ClipboardList,
@@ -127,6 +128,18 @@ interface ReportData {
   };
   governorateBreakdown: GovernorateStat[];
   prosecutionNumerical: ProsecutionStatItem[];
+  subCommitteeBreakdown?: { id: string; name: string; total: number; completed: number; pending: number; rate: number }[];
+  specialtyBreakdown?: { name: string; count: number; percent: number }[];
+  classifiedCasesCount?: number;
+  financeSummary?: {
+    totalCount: number;
+    paidCount: number;
+    notPaidCount: number;
+    paidAmount: number;
+    notPaidAmount: number;
+    totalAmount: number;
+    collectionRate: number;
+  };
   prosecutions: {
     id: string;
     name: string;
@@ -228,6 +241,19 @@ export default function RegistrationReportsPage() {
 
   // التبويب النشط (الافتراضي: التقرير العددي الإحصائي بالأرقام فقط)
   const [activeTab, setActiveTab] = useState<"numerical" | "cases" | "governorates" | "prosecutions" | "stages" | "workload">("numerical");
+  const [printMode, setPrintMode] = useState<"tab" | "executive">("tab");
+
+  const handlePrintExecutiveSummary = () => {
+    setPrintMode("executive");
+    const reset = () => {
+      setPrintMode("tab");
+      window.removeEventListener("afterprint", reset);
+    };
+    window.addEventListener("afterprint", reset);
+    setTimeout(() => {
+      window.print();
+    }, 150);
+  };
   const [casesTableSearch, setCasesTableSearch] = useState("");
   const [casesTableYear, setCasesTableYear] = useState("ALL");
   const [error, setError] = useState<string | null>(null);
@@ -1244,7 +1270,21 @@ export default function RegistrationReportsPage() {
           <div className="flex items-center gap-2.5 flex-wrap w-full md:w-auto justify-end">
             <button
               type="button"
-              onClick={() => window.print()}
+              onClick={handlePrintExecutiveSummary}
+              disabled={!data}
+              className="inline-flex items-center gap-2 h-11 px-4.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black shadow-md hover:shadow-lg transition-all active:scale-98 disabled:opacity-50 cursor-pointer"
+              title="طباعة تقرير ملخص عام بالرسوم البيانية ومعدلات التسجيل والإنجاز والتحصيل للعرض على السيد الأمين العام"
+            >
+              <Printer className="w-4 h-4 text-amber-300" />
+              <span>طباعة الملخص العام للأمين العام</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setPrintMode("tab");
+                setTimeout(() => window.print(), 60);
+              }}
               className="inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-sm font-black shadow-md hover:shadow-lg transition-all active:scale-98 cursor-pointer"
               title="طباعة التقرير فوراً أو حفظه كملف PDF بتنسيق A4 بالعرض"
             >
@@ -2200,7 +2240,9 @@ export default function RegistrationReportsPage() {
       {/* ─── الحاوية الموحدة للطباعة الورقية A4 ─── */}
       <UnifiedPrintLayout
         title={
-          activeTab === "numerical"
+          printMode === "executive"
+            ? "التقرير التنفيذي العام (معدلات التسجيل والإنجاز والتحصيل) — للعرض على السيد الأمين العام"
+            : activeTab === "numerical"
             ? "التقرير العددي الإحصائي لحصر السجلات بالمحافظات والنيابات"
             : activeTab === "governorates"
             ? "تقرير حصر وتوزيع السجلات المسجلة بالمحافظات"
@@ -2218,6 +2260,24 @@ export default function RegistrationReportsPage() {
         globalTotal={data?.metrics.globalTotalCases}
         orientation="landscape"
       >
+        {printMode === "executive" && data ? (
+          <ExecutiveSummaryPrintReport
+            data={{
+              totalCases: data.cases.length,
+              globalTotalCases: data.metrics.globalTotalCases,
+              todayCount: data.metrics.globalTodayCount,
+              typeBreakdown: data.typeBreakdown,
+              stageBreakdown: data.stageBreakdown,
+              governorateBreakdown: data.governorateBreakdown,
+              prosecutionBreakdown: data.prosecutionNumerical,
+              subCommitteeBreakdown: data.subCommitteeBreakdown || [],
+              specialtyBreakdown: data.specialtyBreakdown || [],
+              classifiedCasesCount: data.classifiedCasesCount || 0,
+              financeSummary: data.financeSummary,
+            }}
+          />
+        ) : (
+        <>
         {/* ═══════════════════════════════════════════════════════
             التبويب الأول: التقرير العددي الإحصائي (أعداد فقط)
             ═══════════════════════════════════════════════════════ */}
@@ -3034,6 +3094,8 @@ export default function RegistrationReportsPage() {
               </div>
             </div>
           </div>
+        )}
+        </>
         )}
       </UnifiedPrintLayout>
 
