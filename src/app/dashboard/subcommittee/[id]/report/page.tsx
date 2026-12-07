@@ -5,6 +5,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { SubCommitteeReportForm } from "../report-form";
 import { formatDate } from "@/lib/formatters";
+import { isSubcommitteeFindingRequired } from "@/lib/system-settings";
 import {
   FileText,
   Calendar,
@@ -55,6 +56,7 @@ export default async function SubCommitteeReportPage({ params }: { params: Promi
   const reviewersCount = await prisma.caseReviewer.count({
     where: { caseId: id, status: { not: "RECUSED" } },
   });
+  const findingRequired = await isSubcommitteeFindingRequired();
 
   const hasMeetingDate = !!caseRecord.meetingDate;
   // لا يمكن فتح السجل للتعديل إلا إذا كان قيد الدراسة أو محالاً لإعادة الدراسة من اللجنة العليا
@@ -257,6 +259,7 @@ export default async function SubCommitteeReportPage({ params }: { params: Promi
                 hospitalName={caseRecord.entityName || caseRecord.hospitalName}
                 entityType={caseRecord.entityType}
                 complainantName={caseRecord.complainantName}
+                findingRequired={findingRequired}
               />
             </div>
           ) : (

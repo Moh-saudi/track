@@ -4,6 +4,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { AdminDashboardClient } from "./admin-dashboard-client";
 import type { UserItem } from "./users-table";
+import { isSubcommitteeFindingRequired } from "@/lib/system-settings";
 
 export const revalidate = 0;
 
@@ -207,6 +208,8 @@ export default async function AdminDashboardPage({
   }));
 
 
+  const subcommitteeFindingRequired = await isSubcommitteeFindingRequired();
+
   return (
     <AdminDashboardClient
       totalCasesCount={totalCasesCount}
@@ -233,6 +236,7 @@ export default async function AdminDashboardPage({
         employer: (session.user as any).employer || null,
       }}
       initialTab={resolvedSearchParams?.tab === "users" ? "users" : "overview"}
+      initialSubcommitteeFindingRequired={subcommitteeFindingRequired}
     />
   );
   } catch (err: any) {

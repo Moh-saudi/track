@@ -28,6 +28,7 @@ interface SubCommitteeReportFormProps {
   entityType?: string | null;
   entityName?: string | null;
   complainantName?: string | null;
+  findingRequired?: boolean;
 }
 
 export function SubCommitteeReportForm({
@@ -38,6 +39,7 @@ export function SubCommitteeReportForm({
   entityType,
   entityName,
   complainantName,
+  findingRequired = true,
 }: SubCommitteeReportFormProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -50,15 +52,15 @@ export function SubCommitteeReportForm({
     : todayStr;
 
   const [reportDate, setReportDate] = useState(todayStr);
-  const [selectedFinding, setSelectedFinding] = useState<SubCommitteeFinding>(
-    "لا يوجد خطأ طبي ولا مضاعفة طبية"
+  const [selectedFinding, setSelectedFinding] = useState<SubCommitteeFinding | "">(
+    findingRequired ? "لا يوجد خطأ طبي ولا مضاعفة طبية" : ""
   );
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   async function submit(finalize: boolean) {
     setError(null);
-    if (!selectedFinding) {
+    if (findingRequired && !selectedFinding) {
       setError("يرجى اختيار نتيجة دراسة اللجنة الفرعية من الخيارات الخمسة المعتمدة.");
       return;
     }
@@ -75,9 +77,9 @@ export function SubCommitteeReportForm({
           body: JSON.stringify({
             meetingDate: meetingDateStr,
             reportDate: reportDate || undefined,
-            faultDescription: selectedFinding,
-            actionTaken: selectedFinding,
-            reportText: notes.trim() ? notes.trim() : selectedFinding,
+            faultDescription: selectedFinding || undefined,
+            actionTaken: selectedFinding || undefined,
+            reportText: notes.trim() ? notes.trim() : selectedFinding || undefined,
             notes: notes.trim() || undefined,
             finalize,
           }),
@@ -172,17 +174,24 @@ export function SubCommitteeReportForm({
 
       {/* ─── الاختيارات الخمسة الحصرية لدراسة اللجنة الفرعية ─── */}
       <div className="space-y-3">
-        <div className="border-b border-slate-200 pb-2 flex items-center justify-between">
+        <div className="border-b border-slate-200 pb-2 flex items-center justify-between gap-2 flex-wrap">
           <div>
             <h3 className="text-sm font-bold font-heading text-slate-900">
               قرار ونتيجة دراسة اللجنة الفرعية:
+              {!findingRequired && (
+                <span className="mr-2 inline-block text-[11px] font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">
+                  اختياري مؤقتاً — يُعتمد على رأي اللجنة العليا
+                </span>
+              )}
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              اختر قراراً واحداً فقط من الخيارات الرسمية الخمسة المعتمدة لرفعه للجنة العليا.
+              {findingRequired
+                ? "اختر قراراً واحداً فقط من الخيارات الرسمية الخمسة المعتمدة لرفعه للجنة العليا."
+                : "تم إيقاف إلزامية هذا الجزء مؤقتاً من الإدارة؛ يمكنك اختيار قرار أو تركه فارغاً والرفع مباشرة لرأي اللجنة العليا."}
             </p>
           </div>
           <span className="text-xs font-bold text-teal-800 bg-teal-50 px-2.5 py-1 rounded-lg border border-teal-200">
-            5 خيارات معتمدة
+            {findingRequired ? "5 خيارات معتمدة (إلزامي)" : "5 خيارات (اختياري حالياً)"}
           </span>
         </div>
 
@@ -194,7 +203,11 @@ export function SubCommitteeReportForm({
             return (
               <label
                 key={findingText}
-                onClick={() => setSelectedFinding(findingText)}
+                onClick={() =>
+                  setSelectedFinding((prev) =>
+                    !findingRequired && prev === findingText ? "" : findingText
+                  )
+                }
                 className={`flex items-center justify-between p-4 rounded-xl border-2 cursor-pointer transition-all ${
                   isSelected
                     ? `${config.bg} ${config.border} ring-2 ${config.ring} shadow-xs`

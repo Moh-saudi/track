@@ -91,6 +91,7 @@ export interface Props {
 
   // التبويب المبدئي
   initialTab?: "overview" | "users";
+  initialSubcommitteeFindingRequired?: boolean;
 }
 
 // دالة حساب الوقت المنقضي بصياغة عربية
@@ -165,13 +166,80 @@ export function AdminDashboardClient({
   specialties,
   currentUser,
   initialTab = "overview",
+  initialSubcommitteeFindingRequired = true,
 }: Props) {
   const [activeTab, setActiveTab] = useState<"overview" | "users">(initialTab);
+  const [findingRequired, setFindingRequired] = useState<boolean>(initialSubcommitteeFindingRequired);
+  const [savingSetting, setSavingSetting] = useState(false);
+
+  async function handleToggleFindingRequired() {
+    if (savingSetting) return;
+    const nextVal = !findingRequired;
+    setSavingSetting(true);
+    try {
+      const res = await fetch("/api/admin/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ subcommitteeFindingRequired: nextVal }),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        setFindingRequired(Boolean(json.subcommitteeFindingRequired));
+      }
+    } finally {
+      setSavingSetting(false);
+    }
+  }
 
   return (
     <div className="space-y-5 font-body">
       {/* ─── كارت الحساب الصغير ذو الشفافية الجمالية الهادئة ─── */}
       <UserWelcomeCard user={currentUser} />
+
+      {/* ─── كارت التحكم بإلزامية قرار اللجنة الفرعية (للأدمن فقط) ─── */}
+      {currentUser?.role === "ADMIN" && (
+        <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <Stethoscope className="w-4 h-4 text-teal-700" />
+              <span className="text-sm font-bold font-heading text-slate-900">
+                إلزامية اختيار «قرار ونتيجة دراسة اللجنة الفرعية» (الخيارات الخمسة)
+              </span>
+              <span
+                className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${
+                  findingRequired
+                    ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                    : "bg-amber-50 text-amber-800 border-amber-200"
+                }`}
+              >
+                {findingRequired ? "مُفعّل (إلزامي)" : "مُعطّل مؤقتاً (اختياري)"}
+              </span>
+            </div>
+            <p className="text-xs text-slate-600">
+              {findingRequired
+                ? "الحالة الحالية: يجب على اللجنة الفرعية اختيار أحد الخيارات الخمسة قبل الرفع للجنة العليا."
+                : "الحالة الحالية: غير مطلوب خلال فترة التسجيل الأولي — يمكن الرفع مباشرة والاعتماد على رأي اللجنة العليا."}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleToggleFindingRequired}
+            disabled={savingSetting}
+            className={`inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl text-xs font-bold transition-colors shrink-0 cursor-pointer disabled:opacity-50 ${
+              findingRequired
+                ? "bg-amber-600 hover:bg-amber-700 text-white"
+                : "bg-emerald-600 hover:bg-emerald-700 text-white"
+            }`}
+          >
+            {savingSetting
+              ? "جاري الحفظ..."
+              : findingRequired
+              ? "إيقاف الإلزامية مؤقتاً (اعتماد اللجنة العليا)"
+              : "إعادة تشغيل الإلزامية (الخيارات الخمسة)"}
+          </button>
+        </div>
+      )}
 
       {/* ─── شريط التبويب الأنيق والهادئ ─── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-3">

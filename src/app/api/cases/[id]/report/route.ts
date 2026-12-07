@@ -6,11 +6,12 @@ import { prisma } from "@/lib/prisma";
 import { can } from "@/lib/rbac";
 import { writeAuditLog } from "@/lib/audit";
 import { SUBCOMMITTEE_FINDINGS } from "@/lib/subcommittee-findings";
+import { isSubcommitteeFindingRequired } from "@/lib/system-settings";
 
 const schema = z.object({
   receivedDate: z.string().optional(), // ISO date
   meetingDate: z.string().optional(),
-  faultDescription: z.string().min(1, "يرجى اختيار نتيجة دراسة اللجنة الفرعية من الخيارات المعتمدة"), // يحمل الاختيار الفني المعتمد
+  faultDescription: z.string().optional(), // اختياري إذا أوقف الأدمن إلزامية قرار اللجنة الفرعية
   reportDate: z.string().optional(),
   reportText: z.string().optional(),
   actionTaken: z.string().optional(),
@@ -66,19 +67,23 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     );
   }
 
-  // التحقق من اكتمال أركان القرار عند الاعتماد والرفع للجنة العليا
-  if (data.finalize) {
-    if (!data.faultDescription || !data.faultDescription.trim()) {
-      return NextResponse.json(
-        {
-          error: "لاعتماد دراسة اللجنة ورفعها رسمياً للجنة العليا، يجب تحديد نتيجة دراسة اللجنة من الخيارات الخمسة المعتمدة.",
-        },
-        { status: 400 }
-      );
-    }
+  const findingRequired = await isSubcommitteeFindingRequired();
+  const rawFinding = (data.faultDescription || "").trim();
+
+  // التحقق من اختيار النتيجة إذا كان الإلزام مفعّلاً من الإدارة
+  if (findingRequired && !rawFinding) {
+    return NextResponse.json(
+      {
+        error: data.finalize
+          ? "لاعتماد دراسة اللجنة ورفعها رسمياً للجنة العليا، يجب تحديد نتيجة دراسة اللجنة من الخيارات الخمسة المعتمدة."
+          : "يرجى اختيار نتيجة دراسة اللجنة الفرعية من الخيارات المعتمدة.",
+      },
+      { status: 400 }
+    );
   }
 
-  const effectiveFinding = data.faultDescription.trim();
+  const effectiveFinding = rawFinding || null;
+  const fallbackActionLabel = "مرفوع للجنة العليا للاعتماد والرأي النهائي (بدون توصيف فرعي)";
   const effectiveReceivedDate = data.receivedDate ? new Date(data.receivedDate) : new Date();
   const effectiveMeetingDate = data.meetingDate ? new Date(data.meetingDate) : caseRecord.meetingDate;
   const effectiveReportDate = data.reportDate ? new Date(data.reportDate) : new Date();
@@ -90,8 +95,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       meetingDate: effectiveMeetingDate,
       faultDescription: effectiveFinding,
       reportDate: effectiveReportDate,
-      reportText: data.reportText || data.notes || effectiveFinding,
-      actionTaken: data.actionTaken || effectiveFinding,
+      reportText: data.reportText || data.notes || effectiveFinding || fallbackActionLabel,
+      actionTaken: data.actionTaken || effectiveFinding || fallbackActionLabel,
       recordedById: (session.user as any).id,
     },
   });
