@@ -92,6 +92,7 @@ export interface Props {
   // التبويب المبدئي
   initialTab?: "overview" | "users";
   initialSubcommitteeFindingRequired?: boolean;
+  initialSubcommitteeDoctorsRequired?: boolean;
 }
 
 // دالة حساب الوقت المنقضي بصياغة عربية
@@ -167,10 +168,13 @@ export function AdminDashboardClient({
   currentUser,
   initialTab = "overview",
   initialSubcommitteeFindingRequired = true,
+  initialSubcommitteeDoctorsRequired = false,
 }: Props) {
   const [activeTab, setActiveTab] = useState<"overview" | "users">(initialTab);
   const [findingRequired, setFindingRequired] = useState<boolean>(initialSubcommitteeFindingRequired);
+  const [doctorsRequired, setDoctorsRequired] = useState<boolean>(initialSubcommitteeDoctorsRequired);
   const [savingSetting, setSavingSetting] = useState(false);
+  const [savingDoctorsSetting, setSavingDoctorsSetting] = useState(false);
 
   async function handleToggleFindingRequired() {
     if (savingSetting) return;
@@ -188,6 +192,25 @@ export function AdminDashboardClient({
       }
     } finally {
       setSavingSetting(false);
+    }
+  }
+
+  async function handleToggleDoctorsRequired() {
+    if (savingDoctorsSetting) return;
+    const nextVal = !doctorsRequired;
+    setSavingDoctorsSetting(true);
+    try {
+      const res = await fetch("/api/admin/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ subcommitteeDoctorsRequired: nextVal }),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        setDoctorsRequired(Boolean(json.subcommitteeDoctorsRequired));
+      }
+    } finally {
+      setSavingDoctorsSetting(false);
     }
   }
 
@@ -237,6 +260,51 @@ export function AdminDashboardClient({
               : findingRequired
               ? "إيقاف الإلزامية مؤقتاً (اعتماد اللجنة العليا)"
               : "إعادة تشغيل الإلزامية (الخيارات الخمسة)"}
+          </button>
+        </div>
+      )}
+
+      {/* ─── كارت التحكم بإلزامية اختيار أطباء اللجنة الفرعية (للأدمن فقط) ─── */}
+      {currentUser?.role === "ADMIN" && (
+        <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <UserCheck className="w-4 h-4 text-teal-700" />
+              <span className="text-sm font-bold font-heading text-slate-900">
+                إلزامية اختيار أطباء اللجنة الفرعية (فريق الفحص)
+              </span>
+              <span
+                className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${
+                  doctorsRequired
+                    ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                    : "bg-amber-50 text-amber-800 border-amber-200"
+                }`}
+              >
+                {doctorsRequired ? "مُفعّل (إلزامي)" : "مُعطّل (اختياري)"}
+              </span>
+            </div>
+            <p className="text-xs text-slate-600">
+              {doctorsRequired
+                ? "الحالة الحالية: يجب تعيين طبيب واحد على الأقل في فريق الفحص قبل حفظ تقرير اللجنة الفرعية أو رفعه للجنة العليا."
+                : "الحالة الحالية: اختياري — يمكن للجنة الفرعية رفع التقرير بدون اشتراط تعيين أطباء في فريق الفحص."}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleToggleDoctorsRequired}
+            disabled={savingDoctorsSetting}
+            className={`inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl text-xs font-bold transition-colors shrink-0 cursor-pointer disabled:opacity-50 ${
+              doctorsRequired
+                ? "bg-amber-600 hover:bg-amber-700 text-white"
+                : "bg-emerald-600 hover:bg-emerald-700 text-white"
+            }`}
+          >
+            {savingDoctorsSetting
+              ? "جاري الحفظ..."
+              : doctorsRequired
+              ? "إيقاف إلزامية اختيار الأطباء"
+              : "تفعيل إلزامية اختيار الأطباء"}
           </button>
         </div>
       )}

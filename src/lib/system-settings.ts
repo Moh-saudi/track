@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 
 export const SETTING_SUBCOMMITTEE_FINDING_REQUIRED = "SUBCOMMITTEE_FINDING_REQUIRED";
+export const SETTING_SUBCOMMITTEE_DOCTORS_REQUIRED = "SUBCOMMITTEE_DOCTORS_REQUIRED";
 
 let tableEnsured = false;
 
@@ -54,4 +55,9 @@ export async function setSystemSetting(key: string, value: string, updatedById?:
 export async function isSubcommitteeFindingRequired(): Promise<boolean> {
   const val = await getSystemSetting(SETTING_SUBCOMMITTEE_FINDING_REQUIRED, "true");
   return val !== "false";
+}
+
+export async function isSubcommitteeDoctorsRequired(): Promise<boolean> {
+  const val = await getSystemSetting(SETTING_SUBCOMMITTEE_DOCTORS_REQUIRED, "false");
+  return val === "true";
 }

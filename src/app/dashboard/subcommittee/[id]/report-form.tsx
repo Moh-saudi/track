@@ -29,6 +29,8 @@ interface SubCommitteeReportFormProps {
   entityName?: string | null;
   complainantName?: string | null;
   findingRequired?: boolean;
+  doctorsRequired?: boolean;
+  reviewersCount?: number;
 }
 
 export function SubCommitteeReportForm({
@@ -40,6 +42,8 @@ export function SubCommitteeReportForm({
   entityName,
   complainantName,
   findingRequired = true,
+  doctorsRequired = false,
+  reviewersCount = 0,
 }: SubCommitteeReportFormProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -60,6 +64,10 @@ export function SubCommitteeReportForm({
 
   async function submit(finalize: boolean) {
     setError(null);
+    if (doctorsRequired && reviewersCount === 0) {
+      setError("يجب اختيار طبيب واحد على الأقل في فريق الفحص باللجنة الفرعية من الصفحة السابقة قبل حفظ التقرير أو رفعه للجنة العليا.");
+      return;
+    }
     if (findingRequired && !selectedFinding) {
       setError("يرجى اختيار نتيجة دراسة اللجنة الفرعية من الخيارات الخمسة المعتمدة.");
       return;
@@ -134,6 +142,23 @@ export function SubCommitteeReportForm({
       className="space-y-6 font-body"
       noValidate
     >
+      {doctorsRequired && reviewersCount === 0 && (
+        <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs font-medium flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0" />
+            <span>
+              تنبيه: اختيار أطباء اللجنة الفرعية (فريق الفحص) إلزامي حالياً — يجب تعيين طبيب واحد على الأقل من الصفحة السابقة قبل حفظ التقرير أو رفعه.
+            </span>
+          </div>
+          <a
+            href={`/dashboard/subcommittee/${caseId}`}
+            className="px-3 py-1 rounded-lg bg-amber-700 hover:bg-amber-800 text-white text-[11px] font-bold transition-colors shrink-0"
+          >
+            العودة لاختيار الأطباء
+          </a>
+        </div>
+      )}
+
       {error && (
         <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2 font-bold font-heading">
           <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />

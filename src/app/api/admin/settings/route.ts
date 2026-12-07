@@ -4,8 +4,10 @@ import { authOptions } from "@/lib/auth";
 import { writeAuditLog } from "@/lib/audit";
 import {
   isSubcommitteeFindingRequired,
+  isSubcommitteeDoctorsRequired,
   setSystemSetting,
   SETTING_SUBCOMMITTEE_FINDING_REQUIRED,
+  SETTING_SUBCOMMITTEE_DOCTORS_REQUIRED,
 } from "@/lib/system-settings";
 
 export async function GET() {
@@ -13,8 +15,14 @@ export async function GET() {
   if (!session?.user) {
     return NextResponse.json({ error: "غير مصرح" }, { status: 401 });
   }
-  const subcommitteeFindingRequired = await isSubcommitteeFindingRequired();
-  return NextResponse.json({ subcommitteeFindingRequired });
+  const [subcommitteeFindingRequired, subcommitteeDoctorsRequired] = await Promise.all([
+    isSubcommitteeFindingRequired(),
+    isSubcommitteeDoctorsRequired(),
+  ]);
+  return NextResponse.json({
+    subcommitteeFindingRequired,
+    subcommitteeDoctorsRequired,
+  });
 }
 
 export async function PATCH(req: NextRequest) {
@@ -25,27 +33,52 @@ export async function PATCH(req: NextRequest) {
   }
 
   const body = await req.json().catch(() => ({}));
-  if (typeof body.subcommitteeFindingRequired !== "boolean") {
+  const hasFinding = typeof body.subcommitteeFindingRequired === "boolean";
+  const hasDoctors = typeof body.subcommitteeDoctorsRequired === "boolean";
+
+  if (!hasFinding && !hasDoctors) {
     return NextResponse.json({ error: "قيمة الإعداد غير صالحة" }, { status: 400 });
   }
 
-  const previous = await isSubcommitteeFindingRequired();
-  await setSystemSetting(
-    SETTING_SUBCOMMITTEE_FINDING_REQUIRED,
-    body.subcommitteeFindingRequired ? "true" : "false",
-    user.id
-  );
+  const [prevFinding, prevDoctors] = await Promise.all([
+    isSubcommitteeFindingRequired(),
+    isSubcommitteeDoctorsRequired(),
+  ]);
 
-  await writeAuditLog({
-    entityType: "SystemSetting",
-    entityId: SETTING_SUBCOMMITTEE_FINDING_REQUIRED,
-    action: "UPDATE",
-    userId: user.id,
-    beforeData: { subcommitteeFindingRequired: previous },
-    afterData: { subcommitteeFindingRequired: body.subcommitteeFindingRequired },
-  });
+  if (hasFinding) {
+    await setSystemSetting(
+      SETTING_SUBCOMMITTEE_FINDING_REQUIRED,
+      body.subcommitteeFindingRequired ? "true" : "false",
+      user.id
+    );
+    await writeAuditLog({
+      entityType: "SystemSetting",
+      entityId: SETTING_SUBCOMMITTEE_FINDING_REQUIRED,
+      action: "UPDATE",
+      userId: user.id,
+      beforeData: { subcommitteeFindingRequired: prevFinding },
+      afterData: { subcommitteeFindingRequired: body.subcommitteeFindingRequired },
+    });
+  }
+
+  if (hasDoctors) {
+    await setSystemSetting(
+      SETTING_SUBCOMMITTEE_DOCTORS_REQUIRED,
+      body.subcommitteeDoctorsRequired ? "true" : "false",
+      user.id
+    );
+    await writeAuditLog({
+      entityType: "SystemSetting",
+      entityId: SETTING_SUBCOMMITTEE_DOCTORS_REQUIRED,
+      action: "UPDATE",
+      userId: user.id,
+      beforeData: { subcommitteeDoctorsRequired: prevDoctors },
+      afterData: { subcommitteeDoctorsRequired: body.subcommitteeDoctorsRequired },
+    });
+  }
 
   return NextResponse.json({
-    subcommitteeFindingRequired: body.subcommitteeFindingRequired,
+    subcommitteeFindingRequired: hasFinding ? body.subcommitteeFindingRequired : prevFinding,
+    subcommitteeDoctorsRequired: hasDoctors ? body.subcommitteeDoctorsRequired : prevDoctors,
   });
 }

@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { can } from "@/lib/rbac";
 import { writeAuditLog } from "@/lib/audit";
 import { SUBCOMMITTEE_FINDINGS } from "@/lib/subcommittee-findings";
-import { isSubcommitteeFindingRequired } from "@/lib/system-settings";
+import { isSubcommitteeFindingRequired, isSubcommitteeDoctorsRequired } from "@/lib/system-settings";
 
 const schema = z.object({
   receivedDate: z.string().optional(), // ISO date
@@ -67,8 +67,26 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     );
   }
 
-  const findingRequired = await isSubcommitteeFindingRequired();
+  const [findingRequired, doctorsRequired] = await Promise.all([
+    isSubcommitteeFindingRequired(),
+    isSubcommitteeDoctorsRequired(),
+  ]);
   const rawFinding = (data.faultDescription || "").trim();
+
+  // التحقق من اختيار أطباء اللجنة الفرعية (فريق الفحص) إذا كان الإلزام مفعّلاً من الإدارة
+  if (doctorsRequired) {
+    const activeReviewersCount = await prisma.caseReviewer.count({
+      where: { caseId: id, status: { not: "RECUSED" } },
+    });
+    if (activeReviewersCount === 0) {
+      return NextResponse.json(
+        {
+          error: "يجب اختيار طبيب واحد على الأقل في فريق الفحص باللجنة الفرعية قبل حفظ التقرير أو رفعه للجنة العليا.",
+        },
+        { status: 400 }
+      );
+    }
+  }
 
   // التحقق من اختيار النتيجة إذا كان الإلزام مفعّلاً من الإدارة
   if (findingRequired && !rawFinding) {
