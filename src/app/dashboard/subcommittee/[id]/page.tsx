@@ -414,6 +414,7 @@ export default async function SubCommitteeCaseDetail({ params }: { params: Promi
             <ReviewTeamManager
               caseId={caseRecord.id}
               currentUserId={currentUserId}
+              caseSubCommitteeId={caseRecord.subCommitteeId || undefined}
               respondentName={caseRecord.respondentName || caseRecord.hospitalName || undefined}
               readOnly={!canEdit}
             />

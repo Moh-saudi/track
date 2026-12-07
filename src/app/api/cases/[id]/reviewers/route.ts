@@ -43,6 +43,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
           title: true,
           employer: true,
           phone: true,
+          subCommitteeId: true,
+          subCommittee: { select: { id: true, name: true } },
           specialty: true,
         },
       },

@@ -52,12 +52,16 @@ export async function GET(req: NextRequest) {
 
   const { searchParams } = new URL(req.url);
   const requestedSubCommitteeId = searchParams.get("subCommitteeId");
+  const includeAll = searchParams.get("includeAll") === "1";
   const whereClause: any = {};
 
-  // إذا كان المستخدم عضواً مرتبطاً بلجنة محددة، يُقيد بها
-  // أما إذا كان منسقاً عاماً (بدون subCommitteeId) أو مديراً أو مالية، يرى الكل أو حسب الفلتر
-  if (role === "SUBCOMMITTEE_MEMBER" && userSubCommitteeId) {
-    whereClause.subCommitteeId = userSubCommitteeId;
+  // إذا كان المستخدم عضواً مرتبطاً بلجنة محددة، يُقيد بها إلا إذا طُلب عرض الكل للاستعانة بأطباء خارجيين
+  if (!includeAll) {
+    if (role === "SUBCOMMITTEE_MEMBER" && userSubCommitteeId) {
+      whereClause.subCommitteeId = userSubCommitteeId;
+    } else if (requestedSubCommitteeId) {
+      whereClause.subCommitteeId = requestedSubCommitteeId;
+    }
   } else if (requestedSubCommitteeId) {
     whereClause.subCommitteeId = requestedSubCommitteeId;
   }
