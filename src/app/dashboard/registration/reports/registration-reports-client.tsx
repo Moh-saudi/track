@@ -50,6 +50,12 @@ interface UserWorkload {
   totalRegistered: number;
   todayRegistered: number;
   periodRegistered: number;
+  routingActions?: number;
+  subcommitteeActions?: number;
+  supremeDecisions?: number;
+  otherUpdates?: number;
+  totalActions?: number;
+  todayTotalActions?: number;
   sharePercent: number;
 }
 
@@ -3038,7 +3044,7 @@ export default function RegistrationReportsPage() {
         )}
 
         {/* ═══════════════════════════════════════════════════════
-            التبويب السادس: معدل إنجاز الموظفين (للإدارة فقط)
+            التبويب السادس: معدل إنجاز الموظفين الشامل لجميع المراحل (للإدارة فقط)
             ═══════════════════════════════════════════════════════ */}
         {activeTab === "workload" && !isClerk && (
           <div className="space-y-4">
@@ -3047,45 +3053,92 @@ export default function RegistrationReportsPage() {
                 <table className="table-custom print-table" style={{ width: "100%", tableLayout: "fixed" }}>
                   <thead>
                     <tr>
-                      <th style={{ width: "6%" }}>م</th>
-                      <th style={{ width: "34%" }}>اسم الموظف المسجل</th>
-                      <th style={{ width: "15%" }}>إجمالي المقيد</th>
-                      <th style={{ width: "15%" }}>المقيد اليوم</th>
-                      <th style={{ width: "15%" }}>المقيد بالفترة</th>
-                      <th style={{ width: "15%" }}>نسبة المساهمة (%)</th>
+                      <th style={{ width: "4%" }}>م</th>
+                      <th style={{ width: "22%" }}>اسم الموظف والدور</th>
+                      <th style={{ width: "9%" }}>قيد أولي</th>
+                      <th style={{ width: "10%" }}>توجيه ومتابعة</th>
+                      <th style={{ width: "10%" }}>تقارير فرعية</th>
+                      <th style={{ width: "10%" }}>قرارات عليا</th>
+                      <th style={{ width: "9%" }}>تعديلات/مالية</th>
+                      <th style={{ width: "10%" }} className="bg-teal-50 text-teal-900">إجمالي الإنجاز</th>
+                      <th style={{ width: "8%" }}>إنجاز اليوم</th>
+                      <th style={{ width: "8%" }}>المساهمة (%)</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {data?.usersWorkload.map((u, idx) => (
-                      <tr key={u.id}>
-                        <td className="text-center font-mono text-xs text-slate-500">{idx + 1}</td>
-                        <td className="font-bold text-slate-900 text-right">{u.fullName}</td>
-                        <td className="text-center font-mono font-black text-slate-900 text-sm">
-                          {formatNumber(u.totalRegistered)}
-                        </td>
-                        <td className="text-center font-mono font-bold text-emerald-800 text-sm">
-                          {formatNumber(u.todayRegistered)}
-                        </td>
-                        <td className="text-center font-mono font-bold text-blue-800 text-sm">
-                          {formatNumber(u.periodRegistered)}
-                        </td>
-                        <td className="text-center font-mono font-bold text-teal-800 text-sm">
-                          {u.sharePercent}%
-                        </td>
-                      </tr>
-                    ))}
+                    {data?.usersWorkload.map((u, idx) => {
+                      const roleLabels: Record<string, string> = {
+                        REGISTRATION_CLERK: "موظف قيد",
+                        FOLLOW_UP_OFFICER: "متابعة وتوجيه",
+                        SUBCOMMITTEE_MEMBER: "لجنة فرعية",
+                        SUPREME_COMMITTEE: "لجنة عليا",
+                        SUPREME_SUPERVISOR: "مشرف لجنة عليا",
+                        FINANCE: "مالية",
+                        RISK_OFFICER: "إدارة المخاطر",
+                        ADMIN: "مدير النظام",
+                      };
+                      const totalActs = u.totalActions ?? u.totalRegistered;
+                      const todayActs = u.todayTotalActions ?? u.todayRegistered;
+                      return (
+                        <tr key={u.id}>
+                          <td className="text-center font-mono text-xs text-slate-500">{idx + 1}</td>
+                          <td className="font-bold text-slate-900 text-right">
+                            <div>{u.fullName}</div>
+                            <div className="text-[10px] font-normal text-slate-500">
+                              {roleLabels[u.role] || u.role}
+                            </div>
+                          </td>
+                          <td className="text-center font-mono font-bold text-slate-800 text-xs">
+                            {formatNumber(u.totalRegistered)}
+                          </td>
+                          <td className="text-center font-mono font-bold text-indigo-800 text-xs">
+                            {formatNumber(u.routingActions || 0)}
+                          </td>
+                          <td className="text-center font-mono font-bold text-teal-800 text-xs">
+                            {formatNumber(u.subcommitteeActions || 0)}
+                          </td>
+                          <td className="text-center font-mono font-bold text-purple-800 text-xs">
+                            {formatNumber(u.supremeDecisions || 0)}
+                          </td>
+                          <td className="text-center font-mono font-bold text-amber-800 text-xs">
+                            {formatNumber(u.otherUpdates || 0)}
+                          </td>
+                          <td className="text-center font-mono font-black text-slate-900 text-sm bg-teal-50/40">
+                            {formatNumber(totalActs)}
+                          </td>
+                          <td className="text-center font-mono font-bold text-emerald-800 text-xs">
+                            {formatNumber(todayActs)}
+                          </td>
+                          <td className="text-center font-mono font-bold text-teal-800 text-xs">
+                            {u.sharePercent}%
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                   <tfoot>
                     <tr className="bg-slate-100 font-black text-slate-900 border-t-2 border-slate-400">
-                      <td colSpan={2} className="text-right font-black">إجمالي كافة الموظفين</td>
+                      <td colSpan={2} className="text-right font-black">إجمالي كافة الموظفين والمراحل</td>
+                      <td className="text-center font-mono font-black text-slate-900">
+                        {formatNumber(data?.usersWorkload.reduce((s, u) => s + u.totalRegistered, 0))}
+                      </td>
+                      <td className="text-center font-mono font-black text-indigo-900">
+                        {formatNumber(data?.usersWorkload.reduce((s, u) => s + (u.routingActions || 0), 0))}
+                      </td>
+                      <td className="text-center font-mono font-black text-teal-900">
+                        {formatNumber(data?.usersWorkload.reduce((s, u) => s + (u.subcommitteeActions || 0), 0))}
+                      </td>
+                      <td className="text-center font-mono font-black text-purple-900">
+                        {formatNumber(data?.usersWorkload.reduce((s, u) => s + (u.supremeDecisions || 0), 0))}
+                      </td>
+                      <td className="text-center font-mono font-black text-amber-900">
+                        {formatNumber(data?.usersWorkload.reduce((s, u) => s + (u.otherUpdates || 0), 0))}
+                      </td>
                       <td className="text-center font-mono font-black text-base text-teal-900 bg-teal-100/60">
-                        {data?.cases.length}
+                        {formatNumber(data?.usersWorkload.reduce((s, u) => s + (u.totalActions ?? u.totalRegistered), 0))}
                       </td>
                       <td className="text-center font-mono font-black text-emerald-900">
-                        {data?.metrics.globalTodayCount}
-                      </td>
-                      <td className="text-center font-mono font-black text-blue-900">
-                        {data?.cases.length}
+                        {formatNumber(data?.usersWorkload.reduce((s, u) => s + (u.todayTotalActions ?? u.todayRegistered), 0))}
                       </td>
                       <td className="text-center font-mono font-black">100%</td>
                     </tr>

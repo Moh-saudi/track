@@ -327,7 +327,18 @@ export async function GET(req: NextRequest) {
     todayEnd.setHours(23, 59, 59, 999);
 
     // ─── استعلام شامل لكافة السجلات بدون تقييد Cloudflare السابق ───
-    const [filteredCases, globalTotalCasesCount, globalTodayCasesCount, usersList, subCommitteesList, allDbCasesForMetadata, rawPayments] = await Promise.all([
+    const [
+      filteredCases,
+      globalTotalCasesCount,
+      globalTodayCasesCount,
+      usersList,
+      subCommitteesList,
+      allDbCasesForMetadata,
+      rawPayments,
+      rawAuditLogs,
+      rawCaseActions,
+      rawSupremeDecisions,
+    ] = await Promise.all([
       prisma.case.findMany({
         where,
         orderBy: { createdAt: "desc" },
@@ -371,11 +382,22 @@ export async function GET(req: NextRequest) {
       prisma.case.count({ where: { createdAt: { gte: todayStart } } }).catch(() => 0),
       prisma.user.findMany({
         where: {
-          role: { in: ["REGISTRATION_CLERK", "ADMIN", "FOLLOW_UP_OFFICER", "RISK_OFFICER"] },
+          role: {
+            in: [
+              "REGISTRATION_CLERK",
+              "FOLLOW_UP_OFFICER",
+              "SUBCOMMITTEE_MEMBER",
+              "SUPREME_COMMITTEE",
+              "SUPREME_SUPERVISOR",
+              "FINANCE",
+              "RISK_OFFICER",
+              "ADMIN",
+            ],
+          },
         },
         select: { id: true, fullName: true, email: true, role: true },
         orderBy: { fullName: "asc" },
-        take: 200,
+        take: 300,
       }).catch(() => []),
       prisma.subCommittee.findMany({
         where: { active: true },
@@ -395,6 +417,29 @@ export async function GET(req: NextRequest) {
           status: true,
           amount: true,
         },
+      }).catch(() => []),
+      prisma.auditLog.findMany({
+        select: {
+          userId: true,
+          action: true,
+          entityType: true,
+          createdAt: true,
+        },
+        take: 20000,
+      }).catch(() => []),
+      prisma.caseAction.findMany({
+        select: {
+          recordedById: true,
+          createdAt: true,
+        },
+        take: 10000,
+      }).catch(() => []),
+      prisma.supremeDecision.findMany({
+        select: {
+          decidedById: true,
+          createdAt: true,
+        },
+        take: 10000,
       }).catch(() => []),
     ]);
 
@@ -453,34 +498,101 @@ export async function GET(req: NextRequest) {
     const myTotalCases = myFilteredCases.length;
     const myTodayCount = myFilteredCases.filter((c: any) => c.createdAt && new Date(c.createdAt) >= todayStart).length;
 
-    // خريطة إنجاز المستخدمين في الذاكرة
+    // خريطة إنجاز المستخدمين الشاملة لجميع مراحل العمل (القيد + المتابعة والتوجيه + اللجان الفرعية + اللجنة العليا + التعديلات)
+    const periodStart = startDateStr ? new Date(startDateStr) : null;
+    if (periodStart && !isNaN(periodStart.getTime())) periodStart.setHours(0, 0, 0, 0);
+    const periodEnd = endDateStr ? new Date(endDateStr) : null;
+    if (periodEnd && !isNaN(periodEnd.getTime())) periodEnd.setHours(23, 59, 59, 999);
+
+    const inSelectedPeriod = (dt?: Date | string | null) => {
+      if (!dt) return false;
+      const d = new Date(dt);
+      if (isNaN(d.getTime())) return false;
+      if (periodStart && !isNaN(periodStart.getTime()) && d < periodStart) return false;
+      if (periodEnd && !isNaN(periodEnd.getTime()) && d > periodEnd) return false;
+      return true;
+    };
+
     const userCountMap = new Map<string, number>();
     const userTodayMap = new Map<string, number>();
+    const userRoutingMap = new Map<string, number>();
+    const userSubcommitteeMap = new Map<string, number>();
+    const userSupremeMap = new Map<string, number>();
+    const userUpdatesMap = new Map<string, number>();
+    const userTodayAllMap = new Map<string, number>();
+
     for (const c of filteredCases) {
       if (c.createdById) {
         userCountMap.set(c.createdById, (userCountMap.get(c.createdById) || 0) + 1);
         if (c.createdAt && new Date(c.createdAt) >= todayStart) {
           userTodayMap.set(c.createdById, (userTodayMap.get(c.createdById) || 0) + 1);
+          userTodayAllMap.set(c.createdById, (userTodayAllMap.get(c.createdById) || 0) + 1);
         }
       }
     }
 
-    // قائمة إنجاز المستخدمين
-    const usersWorkload = usersList.map((u) => {
-      const userTotal = userCountMap.get(u.id) || 0;
-      const userToday = userTodayMap.get(u.id) || 0;
+    for (const log of rawAuditLogs || []) {
+      if (!log.userId || !inSelectedPeriod(log.createdAt)) continue;
+      const isToday = log.createdAt && new Date(log.createdAt) >= todayStart;
+      if (log.action === "ROUTE_TO_SUBCOMMITTEE" || log.action === "ASSIGN_EXAMINER") {
+        userRoutingMap.set(log.userId, (userRoutingMap.get(log.userId) || 0) + 1);
+        if (isToday) userTodayAllMap.set(log.userId, (userTodayAllMap.get(log.userId) || 0) + 1);
+      } else if (log.action === "UPDATE" || log.entityType === "Payment") {
+        userUpdatesMap.set(log.userId, (userUpdatesMap.get(log.userId) || 0) + 1);
+        if (isToday) userTodayAllMap.set(log.userId, (userTodayAllMap.get(log.userId) || 0) + 1);
+      }
+    }
+
+    for (const act of rawCaseActions || []) {
+      if (!act.recordedById || !inSelectedPeriod(act.createdAt)) continue;
+      userSubcommitteeMap.set(act.recordedById, (userSubcommitteeMap.get(act.recordedById) || 0) + 1);
+      if (act.createdAt && new Date(act.createdAt) >= todayStart) {
+        userTodayAllMap.set(act.recordedById, (userTodayAllMap.get(act.recordedById) || 0) + 1);
+      }
+    }
+
+    for (const dec of rawSupremeDecisions || []) {
+      if (!dec.decidedById || !inSelectedPeriod(dec.createdAt)) continue;
+      userSupremeMap.set(dec.decidedById, (userSupremeMap.get(dec.decidedById) || 0) + 1);
+      if (dec.createdAt && new Date(dec.createdAt) >= todayStart) {
+        userTodayAllMap.set(dec.decidedById, (userTodayAllMap.get(dec.decidedById) || 0) + 1);
+      }
+    }
+
+    const rawWorkload = usersList.map((u) => {
+      const totalRegistered = userCountMap.get(u.id) || 0;
+      const todayRegistered = userTodayMap.get(u.id) || 0;
+      const routingActions = userRoutingMap.get(u.id) || 0;
+      const subcommitteeActions = userSubcommitteeMap.get(u.id) || 0;
+      const supremeDecisions = userSupremeMap.get(u.id) || 0;
+      const otherUpdates = userUpdatesMap.get(u.id) || 0;
+      const totalActions = totalRegistered + routingActions + subcommitteeActions + supremeDecisions + otherUpdates;
+      const todayTotalActions = userTodayAllMap.get(u.id) || 0;
 
       return {
         id: u.id,
         fullName: u.fullName || u.email,
         email: u.email,
         role: u.role,
-        totalRegistered: userTotal,
-        todayRegistered: userToday,
-        periodRegistered: userTotal,
-        sharePercent: totalFiltered > 0 ? Number(((userTotal / totalFiltered) * 100).toFixed(1)) : 0,
+        totalRegistered,
+        todayRegistered,
+        periodRegistered: totalRegistered,
+        routingActions,
+        subcommitteeActions,
+        supremeDecisions,
+        otherUpdates,
+        totalActions,
+        todayTotalActions,
       };
     });
+
+    const grandTotalActions = rawWorkload.reduce((sum, u) => sum + u.totalActions, 0);
+    const usersWorkload = rawWorkload
+      .map((u) => ({
+        ...u,
+        sharePercent: grandTotalActions > 0 ? Number(((u.totalActions / grandTotalActions) * 100).toFixed(1)) : 0,
+      }))
+      .sort((a, b) => b.totalActions - a.totalActions);
 
     // قائمة النيابات من قاعدة البيانات مع دمج الثوابت الرسمية للمطابقة الكاملة
     const dbProsecutions = await prisma.prosecution.findMany({
