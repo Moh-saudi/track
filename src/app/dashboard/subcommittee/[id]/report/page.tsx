@@ -78,8 +78,8 @@ export default async function SubCommitteeReportPage({ params }: { params: Promi
         ]}
         title={
           canEdit
-            ? `المرحلة الثانية: مداولة الجلسة وإعداد التقرير الطبي — وارد #${caseRecord.caseNumber} ${caseRecord.prosecutionCaseNumber ? `(قضية/محضر ${caseRecord.prosecutionCaseNumber} لسنة ${caseRecord.caseYear})` : `(لسنة ${caseRecord.caseYear})`}`
-            : `التقرير الطبي الفني المعتمد (للاطلاع فقط) — وارد #${caseRecord.caseNumber} ${caseRecord.prosecutionCaseNumber ? `(قضية/محضر ${caseRecord.prosecutionCaseNumber} لسنة ${caseRecord.caseYear})` : `(لسنة ${caseRecord.caseYear})`}`
+            ? `المرحلة الثانية: مداولة الجلسة وإعداد التقرير الطبي — وارد #${caseRecord.caseNumber} ${caseRecord.prosecutionCaseNumber ? `(قضية/محضر ${caseRecord.prosecutionCaseNumber} لسنة ${(caseRecord as any).reportYear || caseRecord.caseYear})` : `(لسنة ${caseRecord.caseYear})`}`
+            : `التقرير الطبي الفني المعتمد (للاطلاع فقط) — وارد #${caseRecord.caseNumber} ${caseRecord.prosecutionCaseNumber ? `(قضية/محضر ${caseRecord.prosecutionCaseNumber} لسنة ${(caseRecord as any).reportYear || caseRecord.caseYear})` : `(لسنة ${caseRecord.caseYear})`}`
         }
         description={
           canEdit
@@ -282,7 +282,7 @@ export default async function SubCommitteeReportPage({ params }: { params: Promi
                     </h3>
                   </div>
                   <p className="text-xs text-slate-300">
-                    صادر بخصوص السجل: وارد #{caseRecord.caseNumber} {caseRecord.prosecutionCaseNumber ? `— قضية/محضر ${caseRecord.prosecutionCaseNumber} لسنة ${caseRecord.caseYear}` : `— لسنة ${caseRecord.caseYear}`} — وضع القراءة والاطلاع فقط
+                    صادر بخصوص السجل: وارد #{caseRecord.caseNumber} {caseRecord.prosecutionCaseNumber ? `— قضية/محضر ${caseRecord.prosecutionCaseNumber} لسنة ${(caseRecord as any).reportYear || caseRecord.caseYear}` : `— لسنة ${caseRecord.caseYear}`} — وضع القراءة والاطلاع فقط
                   </p>
                 </div>
 

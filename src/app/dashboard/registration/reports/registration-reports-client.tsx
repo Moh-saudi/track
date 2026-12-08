@@ -3772,7 +3772,7 @@ export default function RegistrationReportsPage() {
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-slate-500 text-[11px]">رقم القضية / المحضر:</span>
-                  <strong className="font-mono text-teal-800">{deletingDuplicateCase.prosecutionCaseNumber} لسنة {deletingDuplicateCase.caseYear}</strong>
+                  <strong className="font-mono text-teal-800">{deletingDuplicateCase.prosecutionCaseNumber} لسنة {(deletingDuplicateCase as any).reportYear || deletingDuplicateCase.caseYear}</strong>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-slate-500 text-[11px]">الشاكي:</span>
@@ -4039,7 +4039,7 @@ export default function RegistrationReportsPage() {
                     <span className="text-slate-500 block text-[11px]">رقم وقيد القضية / المحضر:</span>
                     <strong className="text-teal-950 font-mono">
                       {selectedCaseModal.prosecutionCaseNumber
-                        ? `${selectedCaseModal.prosecutionCaseNumber} لسنة ${selectedCaseModal.caseYear}`
+                        ? `${selectedCaseModal.prosecutionCaseNumber} لسنة ${(selectedCaseModal as any).reportYear || selectedCaseModal.caseYear}`
                         : `سنة ${selectedCaseModal.caseYear}`}
                     </strong>
                   </div>
@@ -4164,7 +4164,7 @@ export default function RegistrationReportsPage() {
                 </div>
                 <div>
                   <h3 className="font-bold text-sm">
-                    تعديل بيانات السجل: وارد #{editingCase.caseNumber} {editingCase.prosecutionCaseNumber ? `— قضية/محضر ${editingCase.prosecutionCaseNumber} لسنة ${editingCase.caseYear}` : `— لسنة ${editingCase.caseYear}`}
+                    تعديل بيانات السجل: وارد #{editingCase.caseNumber} {editingCase.prosecutionCaseNumber ? `— قضية/محضر ${editingCase.prosecutionCaseNumber} لسنة ${(editingCase as any).reportYear || editingCase.caseYear}` : `— لسنة ${editingCase.caseYear}`}
                   </h3>
                   <p className="text-[11px] text-amber-200">
                     سيتم تدوين اسمك وتاريخ التعديل وسبب التعديل تلقائياً في سجل الرقابة والتدقيق

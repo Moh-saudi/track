@@ -194,7 +194,7 @@ export function CaseDetailsClient({
                 : caseRecord.registrationType === "CASE"
                 ? "رقم القضية: "
                 : "رقم محضر النيابة: "}
-              {caseRecord.prosecutionCaseNumber ? `${caseRecord.prosecutionCaseNumber} لسنة ${caseRecord.caseYear}` : `لسنة ${caseRecord.caseYear}`}
+              {caseRecord.prosecutionCaseNumber ? `${caseRecord.prosecutionCaseNumber} لسنة ${(caseRecord as any).reportYear || caseRecord.caseYear}` : `لسنة ${caseRecord.caseYear}`}
             </span>
           </div>
 

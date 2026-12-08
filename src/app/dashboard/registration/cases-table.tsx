@@ -445,7 +445,7 @@ export function CasesTable({ initialCases }: CasesTableProps) {
                           : "رقم المحضر وقيده:"}
                       </span>
                       <span className="font-mono font-bold text-slate-900 bg-slate-100 px-2 py-0.5 rounded border border-slate-200" dir="auto">
-                        {c.prosecutionCaseNumber} لسنة {c.caseYear}
+                        {c.prosecutionCaseNumber} لسنة {(c as any).reportYear || c.caseYear}
                       </span>
                     </div>
                   ) : (

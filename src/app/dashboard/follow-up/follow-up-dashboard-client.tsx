@@ -469,7 +469,7 @@ export function FollowUpDashboardClient({
                               {c.prosecutionCaseNumber}
                             </span>
                             <span className="text-[11px] text-slate-600 block font-mono">
-                              لسنة {c.caseYear || c.reportYear}
+                              لسنة {c.reportYear || c.caseYear}
                             </span>
                           </div>
                         ) : (
@@ -693,7 +693,7 @@ export function FollowUpDashboardClient({
                               {c.prosecutionCaseNumber}
                             </span>
                             <span className="text-[11px] text-slate-600 block font-mono">
-                              لسنة {c.caseYear || c.reportYear}
+                              لسنة {c.reportYear || c.caseYear}
                             </span>
                           </div>
                         ) : (
@@ -954,8 +954,8 @@ export function FollowUpDashboardClient({
                 <span className="text-slate-500">رقم وقيد القضية / المحضر:</span>
                 <span className="font-semibold font-mono text-slate-800 text-xs bg-white px-2 py-0.5 rounded border border-slate-200">
                   {revertingCase.prosecutionCaseNumber
-                    ? `${revertingCase.prosecutionCaseNumber} لسنة ${revertingCase.caseYear || revertingCase.reportYear}`
-                    : `لسنة ${revertingCase.caseYear || revertingCase.reportYear || "—"}`}
+                    ? `${revertingCase.prosecutionCaseNumber} لسنة ${revertingCase.reportYear || revertingCase.caseYear}`
+                    : `لسنة ${revertingCase.reportYear || revertingCase.caseYear || "—"}`}
                 </span>
               </div>
               <div className="flex justify-between items-center">

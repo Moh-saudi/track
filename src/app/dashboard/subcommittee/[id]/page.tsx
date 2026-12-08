@@ -132,7 +132,7 @@ export default async function SubCommitteeCaseDetail({ params }: { params: Promi
           { label: "اللجنة الفرعية", href: "/dashboard/subcommittee" },
           { label: `وارد #${caseRecord.caseNumber}` },
         ]}
-        title={`المرحلة الأولى: التحضير وجدولة الجلسة وتشكيل الفريق — وارد #${caseRecord.caseNumber} ${caseRecord.prosecutionCaseNumber ? `(قضية/محضر ${caseRecord.prosecutionCaseNumber} لسنة ${caseRecord.caseYear})` : `(لسنة ${caseRecord.caseYear})`}`}
+        title={`المرحلة الأولى: التحضير وجدولة الجلسة وتشكيل الفريق — وارد #${caseRecord.caseNumber} ${caseRecord.prosecutionCaseNumber ? `(قضية/محضر ${caseRecord.prosecutionCaseNumber} لسنة ${(caseRecord as any).reportYear || caseRecord.caseYear})` : `(لسنة ${caseRecord.caseYear})`}`}
         description={`ملف دراسة وبحث باللجنة الفرعية (${caseRecord.subCommittee?.name || "اللجنة الفرعية"}).`}
         actions={
           <div className="flex items-center gap-3">

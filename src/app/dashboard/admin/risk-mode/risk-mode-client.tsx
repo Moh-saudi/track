@@ -1169,7 +1169,7 @@ export function RiskModeClient({ cases, subCommittees = [] }: Props) {
                     استدراك وتصحيح مسار السجل
                   </h3>
                   <p className="text-xs text-slate-600 font-mono">
-                    وارد #{selectedCase.caseNumber} {selectedCase.prosecutionCaseNumber ? `— قضية/محضر ${selectedCase.prosecutionCaseNumber} لسنة ${selectedCase.caseYear}` : `— لسنة ${selectedCase.caseYear}`}
+                    وارد #{selectedCase.caseNumber} {selectedCase.prosecutionCaseNumber ? `— قضية/محضر ${selectedCase.prosecutionCaseNumber} لسنة ${(selectedCase as any).reportYear || selectedCase.caseYear}` : `— لسنة ${selectedCase.caseYear}`}
                   </p>
                 </div>
               </div>

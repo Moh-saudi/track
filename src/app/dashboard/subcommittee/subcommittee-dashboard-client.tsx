@@ -302,7 +302,7 @@ export function SubCommitteeDashboardClient({
                         <div className="space-y-1">
                           <div className="flex items-center gap-2">
                             <span className="text-xs font-bold font-mono font-heading text-slate-900 bg-slate-100 px-2 py-0.5 rounded-md">
-                              وارد #{c.caseNumber} {c.prosecutionCaseNumber ? `| قضية ${c.prosecutionCaseNumber} لسنة ${c.caseYear}` : `| لسنة ${c.caseYear}`}
+                              وارد #{c.caseNumber} {c.prosecutionCaseNumber ? `| قضية ${c.prosecutionCaseNumber} لسنة ${(c as any).reportYear || c.caseYear}` : `| لسنة ${c.caseYear}`}
                             </span>
                             <Badge variant="amber" size="sm">
                               جلسة فحص
@@ -455,7 +455,7 @@ export function SubCommitteeDashboardClient({
                                 {c.prosecutionCaseNumber}
                               </span>
                               <span className="text-[10px] text-teal-800 font-bold block">
-                                لسنة {c.caseYear}
+                                لسنة {(c as any).reportYear || c.caseYear}
                               </span>
                             </div>
                           ) : (
@@ -593,7 +593,7 @@ export function SubCommitteeDashboardClient({
                                 {c.prosecutionCaseNumber}
                               </span>
                               <span className="text-[10px] text-teal-800 font-bold block">
-                                لسنة {c.caseYear}
+                                لسنة {(c as any).reportYear || c.caseYear}
                               </span>
                             </div>
                           ) : (
