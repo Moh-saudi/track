@@ -14,12 +14,13 @@ const schema = z.object({
     "REFERRED_FOR_REVIEW",
     "CLOSED",
   ]),
+  subCommitteeId: z.string().optional().nullable(),
   riskOverrideReason: z
     .string()
-    .min(10, "يجب كتابة مبرر وتوصيف كافٍ للخطأ المادي أو المخاطرة (10 أحرف كحد أدنى)"),
+    .min(3, "يجب كتابة مبرر وتوصيف للخطأ المادي أو المخاطرة (3 أحرف كحد أدنى)"),
   riskOverrideDocument: z
     .string()
-    .min(3, "رقم السند الإداري أو تأشيرة القرار مطلوب"),
+    .min(2, "رقم السند الإداري أو تأشيرة القرار مطلوب"),
 });
 
 export async function POST(
@@ -50,7 +51,7 @@ export async function POST(
   const parsed = schema.safeParse(await req.json());
   if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
 
-  const { targetStatus, riskOverrideReason, riskOverrideDocument } = parsed.data;
+  const { targetStatus, subCommitteeId, riskOverrideReason, riskOverrideDocument } = parsed.data;
 
   const existingCase = await prisma.case.findUnique({
     where: { id: id },
@@ -62,12 +63,36 @@ export async function POST(
 
   if (!existingCase) return NextResponse.json({ error: "السجل غير موجود" }, { status: 404 });
 
+  const isSubCommitteeTarget =
+    targetStatus === "UNDER_SUBCOMMITTEE_REVIEW" || targetStatus === "REFERRED_FOR_REVIEW";
+
+  let targetSubCommitteeName: string | null = null;
+  if (isSubCommitteeTarget && subCommitteeId) {
+    const targetSub = await prisma.subCommittee.findUnique({
+      where: { id: subCommitteeId },
+      select: { id: true, name: true },
+    });
+    if (!targetSub) {
+      return NextResponse.json({ error: "اللجنة الفرعية المختارة غير موجودة" }, { status: 400 });
+    }
+    targetSubCommitteeName = targetSub.name;
+  }
+
+  const isChangingCommittee =
+    isSubCommitteeTarget && Boolean(subCommitteeId) && subCommitteeId !== existingCase.subCommitteeId;
+
   const updatedCase = await prisma.$transaction(async (tx) => {
     const updated = await tx.case.update({
       where: { id: id },
       data: {
         status: targetStatus as any,
         ...(targetStatus === "REGISTERED" ? { subCommitteeId: null, assignedAt: null, meetingDate: null } : {}),
+        ...(isSubCommitteeTarget && subCommitteeId
+          ? {
+              subCommitteeId,
+              ...(isChangingCommittee ? { assignedAt: new Date(), meetingDate: null } : {}),
+            }
+          : {}),
         isRiskOverridden: true,
         riskOverrideReason: riskOverrideReason.trim(),
         riskOverrideDocument: riskOverrideDocument.trim(),

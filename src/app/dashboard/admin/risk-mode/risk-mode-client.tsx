@@ -132,6 +132,7 @@ export function RiskModeClient({ cases, subCommittees = [] }: Props) {
   // حالة نافذة تصحيح المسار
   const [selectedCase, setSelectedCase] = useState<CaseItem | null>(null);
   const [targetStatus, setTargetStatus] = useState<string>("UNDER_SUBCOMMITTEE_REVIEW");
+  const [targetSubCommitteeId, setTargetSubCommitteeId] = useState<string>("");
   const [reason, setReason] = useState("");
   const [docNumber, setDocNumber] = useState("");
   const [overriding, setOverriding] = useState(false);
@@ -186,11 +187,15 @@ export function RiskModeClient({ cases, subCommittees = [] }: Props) {
     setOverrideError(null);
 
     try {
+      const isSubTarget =
+        targetStatus === "UNDER_SUBCOMMITTEE_REVIEW" || targetStatus === "REFERRED_FOR_REVIEW";
+
       const res = await fetch(`/api/cases/${selectedCase.id}/risk-override`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           targetStatus,
+          subCommitteeId: isSubTarget ? targetSubCommitteeId || undefined : undefined,
           riskOverrideReason: reason.trim(),
           riskOverrideDocument: docNumber.trim(),
         }),
@@ -198,7 +203,16 @@ export function RiskModeClient({ cases, subCommittees = [] }: Props) {
 
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || "تعذر تصحيح مسار السجل");
+        let msg = "تعذر تصحيح مسار السجل";
+        if (typeof data.error === "string") {
+          msg = data.error;
+        } else if (data.error && typeof data.error === "object") {
+          const fieldMsgs = Object.values(data.error.fieldErrors || {}).flat().filter(Boolean);
+          const formMsgs = Array.isArray(data.error.formErrors) ? data.error.formErrors : [];
+          const combined = [...formMsgs, ...fieldMsgs];
+          if (combined.length > 0) msg = combined.join(" — ");
+        }
+        throw new Error(msg);
       }
 
       setOverrideSuccess(true);
@@ -1072,8 +1086,9 @@ export function RiskModeClient({ cases, subCommittees = [] }: Props) {
                               setTargetStatus(
                                 c.status === "APPROVED"
                                   ? "UNDER_SUBCOMMITTEE_REVIEW"
-                                  : "PENDING_SUPREME_REVIEW"
+                                  : "UNDER_SUBCOMMITTEE_REVIEW"
                               );
+                              setTargetSubCommitteeId(c.subCommittee?.id || "");
                               setReason("");
                               setDocNumber("");
                               setOverrideError(null);
@@ -1230,6 +1245,29 @@ export function RiskModeClient({ cases, subCommittees = [] }: Props) {
                     </option>
                   </select>
                 </div>
+
+                {/* اختيار اللجنة الفرعية المستهدف التحويل إليها مباشرة */}
+                {(targetStatus === "UNDER_SUBCOMMITTEE_REVIEW" || targetStatus === "REFERRED_FOR_REVIEW") && (
+                  <div>
+                    <label className="block text-slate-700 font-bold mb-1">
+                      اللجنة الفرعية المستهدف التحويل إليها *
+                    </label>
+                    <select
+                      required
+                      value={targetSubCommitteeId}
+                      onChange={(e) => setTargetSubCommitteeId(e.target.value)}
+                      className="w-full h-10 px-3 rounded-xl border border-teal-300 bg-teal-50/40 font-semibold text-slate-800 focus:border-teal-600 text-xs"
+                    >
+                      <option value="">-- اختر اللجنة الفرعية الجديدة --</option>
+                      {availableCommittees.map((comm) => (
+                        <option key={comm.id} value={comm.id}>
+                          {comm.name}
+                          {selectedCase.subCommittee?.id === comm.id ? " (اللجنة الحالية)" : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
 
                 {/* رقم وتاريخ السند الإداري */}
                 <div>
