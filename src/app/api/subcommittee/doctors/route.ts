@@ -106,6 +106,29 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "يجب تحديد اللجنة الفرعية التابع لها الطبيب" }, { status: 400 });
   }
 
+  // التحقق من عدم تكرار الرقم القومي (فك التشفير للمقارنة لأن التشفير عشوائي IV)
+  if (parsed.data.nationalId) {
+    const incomingNid = parsed.data.nationalId.trim();
+    const docsWithNid = await prisma.subCommitteeDoctor.findMany({
+      where: { nationalId: { not: null } },
+      select: { id: true, name: true, nationalId: true, subCommittee: { select: { name: true } } },
+    });
+    for (const existing of docsWithNid) {
+      try {
+        if (decryptOptionalField(existing.nationalId) === incomingNid) {
+          return NextResponse.json(
+            {
+              error: `لا يمكن تكرار الرقم القومي — يوجد طبيب مسجل مسبقاً بنفس الرقم القومي (${existing.name} - ${existing.subCommittee?.name || "غير محدد"})`,
+            },
+            { status: 409 }
+          );
+        }
+      } catch {
+        // تجاهل السجلات ذات التشفير غير المقروء
+      }
+    }
+  }
+
   const doctor = await prisma.subCommitteeDoctor.create({
     data: {
       subCommitteeId: effectiveSubCommitteeId,

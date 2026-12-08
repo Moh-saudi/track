@@ -100,6 +100,25 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     if (body.nationalId && !/^\d{14}$/.test(String(body.nationalId))) {
       return NextResponse.json({ error: "الرقم القومي يجب أن يتكون من 14 رقماً" }, { status: 400 });
     }
+    if (body.nationalId) {
+      const incomingNid = String(body.nationalId).trim();
+      const others = await prisma.subCommitteeDoctor.findMany({
+        where: { id: { not: id }, nationalId: { not: null } },
+        select: { id: true, name: true, nationalId: true },
+      });
+      for (const other of others) {
+        try {
+          if (decryptOptionalField(other.nationalId) === incomingNid) {
+            return NextResponse.json(
+              { error: `لا يمكن تكرار الرقم القومي — مسجل مسبقاً للطبيب (${other.name})` },
+              { status: 409 }
+            );
+          }
+        } catch {
+          // تجاهل
+        }
+      }
+    }
     updateData.nationalId = encryptOptionalField(body.nationalId || null);
   }
   if (body.financialType !== undefined) {
