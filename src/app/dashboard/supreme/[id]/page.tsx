@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { DecisionForm } from "./decision-form";
 import { AttachmentUploader } from "@/app/dashboard/_components/attachment-uploader";
 import { formatDate } from "@/lib/formatters";
-import { Download, CheckCircle2, ArrowRight, Paperclip, FileText, History } from "lucide-react";
+import { Download, CheckCircle2, ArrowRight, Paperclip, FileText, History, Users, Calendar } from "lucide-react";
 
 const STATUS_LABELS: Record<string, string> = {
   PENDING_SUPREME_REVIEW: "بانتظار القرار",
@@ -21,7 +21,7 @@ const DECISION_LABELS: Record<string, string> = {
 
 export default async function SupremeCaseDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [caseRecord, subCommittees, actions, attachments, supremeDecisions] = await Promise.all([
+  const [caseRecord, subCommittees, actions, attachments, supremeDecisions, reviewers, specialties] = await Promise.all([
     prisma.case.findUnique({
       where: { id },
       include: { subCommittee: true },
@@ -43,6 +43,22 @@ export default async function SupremeCaseDetail({ params }: { params: Promise<{ 
       orderBy: { createdAt: "desc" },
       include: { decidedBy: { select: { fullName: true } } },
       take: 10,
+    }),
+    prisma.caseReviewer.findMany({
+      where: { caseId: id, status: { not: "RECUSED" } },
+      include: {
+        doctor: {
+          select: { id: true, name: true, title: true, employer: true, specialty: { select: { name: true } } },
+        },
+        user: {
+          select: { id: true, fullName: true, employer: true },
+        },
+      },
+      orderBy: { assignedAt: "asc" },
+    }),
+    prisma.caseSpecialty.findMany({
+      where: { caseId: id },
+      include: { specialty: { select: { id: true, name: true } } },
     }),
   ]);
 
@@ -153,29 +169,98 @@ export default async function SupremeCaseDetail({ params }: { params: Promise<{ 
               </p>
             </div>
 
-            {/* نتيجة دراسة اللجنة الفرعية مدمجة */}
-            {latestAction && (
-              <div className="p-3 rounded-lg bg-teal-50/70 border border-teal-200 space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-bold text-teal-900 flex items-center gap-1">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-teal-700" />
-                    <span>نتيجة اللجنة الفرعية</span>
+            {/* بيانات اللجنة الفرعية وتاريخ الانعقاد وفريق الفحص */}
+            <div className="p-3 rounded-lg bg-teal-50/70 border border-teal-200 space-y-2">
+              <div className="flex items-center justify-between gap-2 border-b border-teal-200/70 pb-1.5">
+                <span className="text-[11px] font-bold text-teal-900 flex items-center gap-1">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-teal-700" />
+                  <span>بيانات ونتيجة اللجنة الفرعية</span>
+                </span>
+                <span className="text-[10px] font-bold text-teal-800 bg-white/80 border border-teal-200 px-2 py-0.5 rounded">
+                  {caseRecord.subCommittee?.name || "غير محددة"}
+                </span>
+              </div>
+
+              {/* التواريخ والمقرر */}
+              <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+                <div className="bg-white/75 rounded-md px-2 py-1 border border-teal-100">
+                  <span className="text-[10px] text-slate-500 block">تاريخ انعقاد الجلسة</span>
+                  <span className="font-bold font-mono text-slate-900 flex items-center gap-1">
+                    <Calendar className="w-3 h-3 text-teal-700 shrink-0" />
+                    {caseRecord.meetingDate || latestAction?.meetingDate
+                      ? formatDate((caseRecord.meetingDate || latestAction?.meetingDate)!)
+                      : "لم يُحدد"}
                   </span>
-                  {latestAction.meetingDate && (
-                    <span className="text-[10px] font-mono text-teal-800">
-                      جلسة: {formatDate(latestAction.meetingDate)}
-                    </span>
+                </div>
+                <div className="bg-white/75 rounded-md px-2 py-1 border border-teal-100">
+                  <span className="text-[10px] text-slate-500 block">تاريخ الإحالة / التقرير</span>
+                  <span className="font-bold font-mono text-slate-900">
+                    {latestAction?.reportDate
+                      ? formatDate(latestAction.reportDate)
+                      : caseRecord.assignedAt
+                      ? formatDate(caseRecord.assignedAt)
+                      : "—"}
+                  </span>
+                </div>
+              </div>
+
+              {/* النتيجة والتخصصات */}
+              <div className="bg-white/85 rounded-md px-2.5 py-1.5 border border-teal-200/80 space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-bold text-teal-800">قرار اللجنة الفرعية:</span>
+                  {latestAction?.recordedBy?.fullName && (
+                    <span className="text-[10px] text-slate-500">المقرر: {latestAction.recordedBy.fullName}</span>
                   )}
                 </div>
                 <p className="text-xs font-extrabold font-heading text-slate-900">
-                  {latestAction.faultDescription || "لم يُحدد بعد من الفرعية"}
+                  {latestAction?.faultDescription || "لم يُحدد بعد من الفرعية"}
                 </p>
-                <div className="flex items-center justify-between text-[10px] text-slate-500 pt-0.5">
-                  <span>المقرر: {latestAction.recordedBy.fullName}</span>
-                  <span>الرفع: {formatDate(latestAction.createdAt)}</span>
-                </div>
+                {specialties.length > 0 && (
+                  <div className="flex flex-wrap gap-1 pt-0.5">
+                    {specialties.map((s) => (
+                      <span
+                        key={s.id}
+                        className="text-[10px] px-1.5 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200 font-semibold"
+                      >
+                        {s.specialty.name}
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
-            )}
+
+              {/* أعضاء فريق الفحص (الأطباء الاستشاريون) */}
+              <div className="bg-white/85 rounded-md px-2.5 py-1.5 border border-teal-200/80 space-y-1">
+                <span className="text-[10px] font-bold text-teal-900 flex items-center gap-1">
+                  <Users className="w-3 h-3 text-teal-700" />
+                  <span>أعضاء لجنة الفحص ({reviewers.length})</span>
+                </span>
+                {reviewers.length === 0 ? (
+                  <p className="text-[11px] text-slate-500">لم يتم تسمية أطباء لفريق الفحص على هذا السجل</p>
+                ) : (
+                  <div className="flex flex-wrap gap-1.5">
+                    {reviewers.map((rev) => {
+                      const docName = rev.doctor
+                        ? `${rev.doctor.title ? rev.doctor.title + " " : ""}${rev.doctor.name}`
+                        : rev.user?.fullName || "عضو فاحص";
+                      const specName = rev.doctor?.specialty?.name;
+                      const roleTag = rev.roleInTeam === "HEAD_EXAMINER" ? "مقرر" : "فاحص";
+                      return (
+                        <span
+                          key={rev.id}
+                          className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-md bg-slate-50 border border-slate-200 text-slate-800 font-semibold"
+                          title={rev.doctor?.employer || rev.user?.employer || ""}
+                        >
+                          <span>{docName}</span>
+                          {specName && <span className="text-[10px] text-teal-700">({specName})</span>}
+                          <span className="text-[9px] px-1 rounded bg-teal-100 text-teal-800">{roleTag}</span>
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
 
           {/* المرفقات المضغوطة */}
