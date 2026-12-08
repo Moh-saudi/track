@@ -303,7 +303,9 @@ export function GlobalSearchBar({ userRole: initialRole }: { userRole?: string |
 
                         {item.prosecutionCaseNumber ? (
                           <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-800 font-mono text-[11px] border border-slate-200 font-semibold" dir="auto">
-                            {item.prosecutionCaseNumber} لسنة {item.caseYear}
+                            {/لسن[ةه]\s*\d{4}/.test(item.prosecutionCaseNumber) || !/\d/.test(item.prosecutionCaseNumber)
+                              ? item.prosecutionCaseNumber
+                              : `${item.prosecutionCaseNumber} لسنة ${item.reportYear || item.caseYear}`}
                           </span>
                         ) : (
                           <span className="px-1.5 py-0.5 rounded bg-slate-50 text-slate-500 font-mono text-[10px] border border-slate-200">
