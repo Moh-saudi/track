@@ -72,7 +72,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   if (!caseRecord) return NextResponse.json({ error: "السجل غير موجود" }, { status: 404 });
 
   const permitted =
-    (role === "REGISTRATION_CLERK" && caseRecord.createdById === userId) ||
+    role === "REGISTRATION_CLERK" ||
     (role === "SUBCOMMITTEE_MEMBER" && !!subCommitteeId && caseRecord.subCommitteeId === subCommitteeId) ||
     can(role, "VIEW_ALL_CASES");
 
@@ -156,13 +156,12 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   if (!currentCase) return NextResponse.json({ error: "السجل غير موجود" }, { status: 404 });
 
-  const isCreator = currentCase.createdById === userId;
   const isAdmin = role === "ADMIN";
   const isSupervisor = role === "SUPREME_SUPERVISOR" || role === "RISK_OFFICER";
   const isSubcommittee = role === "SUBCOMMITTEE_MEMBER" && !!subCommitteeId && currentCase.subCommitteeId === subCommitteeId;
   const isRouteCase = can(role, "ROUTE_CASE");
 
-  const permitted = (isCreator && role === "REGISTRATION_CLERK") || isAdmin || isSupervisor || isSubcommittee || isRouteCase;
+  const permitted = role === "REGISTRATION_CLERK" || isAdmin || isSupervisor || isSubcommittee || isRouteCase;
 
   if (!permitted) {
     return NextResponse.json({ error: "غير مصرح بتعديل هذا السجل" }, { status: 403 });

@@ -57,7 +57,7 @@ export async function GET() {
 
   let where: any = {};
   if (role === "REGISTRATION_CLERK") {
-    where = { createdById: currentUserId };
+    where = {};
   } else if (role === "SUBCOMMITTEE_MEMBER") {
     if (!subCommitteeId) return NextResponse.json({ error: "المستخدم غير مرتبط بلجنة فرعية" }, { status: 403 });
     where = { subCommitteeId };

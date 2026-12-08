@@ -32,6 +32,7 @@ import {
   ChevronDown,
   CheckSquare,
   Square,
+  Edit3,
 } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { PageHeader, StatCard, Card, Table, TableHeader, TableBody, TableRow, TableHead, TableCell, Badge } from "@/components/ui";
@@ -128,6 +129,16 @@ export default function SubcommitteeDoctorsPage() {
   const [editAccountNumber, setEditAccountNumber] = useState("");
   const [editIban, setEditIban] = useState("");
   const [editCardNumber, setEditCardNumber] = useState("");
+
+  // نافذة تعديل الاسم والبيانات الأساسية (للأدمن)
+  const [editingProfileDoc, setEditingProfileDoc] = useState<Doctor | null>(null);
+  const [editDocName, setEditDocName] = useState("");
+  const [editDocTitle, setEditDocTitle] = useState("");
+  const [editDocEmployer, setEditDocEmployer] = useState("");
+  const [editDocPhone, setEditDocPhone] = useState("");
+  const [editDocSpecialtyId, setEditDocSpecialtyId] = useState("");
+  const [editDocSubCommitteeId, setEditDocSubCommitteeId] = useState("");
+  const [editDocNotes, setEditDocNotes] = useState("");
 
   async function loadData() {
     try {
@@ -371,6 +382,59 @@ export default function SubcommitteeDoctorsPage() {
         setEditingFinanceDoc(null);
         if (viewingDoctor && viewingDoctor.id === editingFinanceDoc.id) {
           setViewingDoctor(data);
+        }
+        await loadData();
+      } catch (err: any) {
+        setError(err.message);
+      }
+    });
+  }
+
+  function openProfileModal(doc: Doctor) {
+    setEditingProfileDoc(doc);
+    setEditDocName(doc.name || "");
+    setEditDocTitle(doc.title || "");
+    setEditDocEmployer(doc.employer || "");
+    setEditDocPhone(doc.phone || "");
+    setEditDocSpecialtyId(doc.specialty?.id || "");
+    setEditDocSubCommitteeId(doc.subCommittee?.id || "");
+    setEditDocNotes(doc.notes || "");
+    setError(null);
+  }
+
+  async function handleSaveProfileUpdate(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingProfileDoc) return;
+    if (!editDocName.trim()) {
+      setError("يرجى إدخال اسم الطبيب");
+      return;
+    }
+    setError(null);
+    setSuccessMsg(null);
+
+    startTransition(async () => {
+      try {
+        const res = await fetch(`/api/subcommittee/doctors/${editingProfileDoc.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: editDocName.trim(),
+            title: editDocTitle.trim() || null,
+            employer: editDocEmployer.trim(),
+            phone: editDocPhone.trim() || null,
+            specialtyId: editDocSpecialtyId || null,
+            subCommitteeId: editDocSubCommitteeId || undefined,
+            notes: editDocNotes.trim() || null,
+          }),
+        });
+
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "تعذر تحديث بيانات الطبيب");
+
+        setSuccessMsg(`تم تحديث بيانات الطبيب (${data.name}) بنجاح`);
+        setEditingProfileDoc(null);
+        if (viewingDoctor && viewingDoctor.id === editingProfileDoc.id) {
+          setViewingDoctor({ ...viewingDoctor, ...data });
         }
         await loadData();
       } catch (err: any) {
@@ -1196,6 +1260,18 @@ export default function SubcommitteeDoctorsPage() {
                         <span>الماليات</span>
                       </button>
 
+                      {role === "ADMIN" && (
+                        <button
+                          type="button"
+                          onClick={() => openProfileModal(doc)}
+                          className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-lg bg-sky-50 text-sky-900 hover:bg-sky-100 border border-sky-200 font-semibold font-body transition-colors cursor-pointer"
+                          title="تعديل اسم وبيانات الطبيب"
+                        >
+                          <Edit3 className="w-3.5 h-3.5 text-sky-700" />
+                          <span>تعديل الاسم</span>
+                        </button>
+                      )}
+
                       <button
                         type="button"
                         onClick={() => handleToggleStatus(doc)}
@@ -1259,6 +1335,16 @@ export default function SubcommitteeDoctorsPage() {
               </div>
 
               <div className="flex items-center gap-2">
+                {role === "ADMIN" && (
+                  <button
+                    type="button"
+                    onClick={() => openProfileModal(viewingDoctor)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+                  >
+                    <Edit3 className="w-3.5 h-3.5" />
+                    <span>تعديل الاسم والبيانات</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => openFinanceModal(viewingDoctor)}
@@ -1717,6 +1803,133 @@ export default function SubcommitteeDoctorsPage() {
                   className="btn-primary text-xs px-5 py-2 font-bold"
                 >
                   {isPending ? "جارٍ الحفظ..." : "تأكيد وحفظ التحديث المالي"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ─── نافذة تعديل الاسم والبيانات الأساسية للطبيب (للأدمن) ─── */}
+      {editingProfileDoc && (
+        <div className="fixed inset-0 z-[60] bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto animate-in fade-in-50">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden animate-in zoom-in-95 font-body">
+            <div className="p-4 border-b border-slate-200 bg-sky-50 flex items-center justify-between">
+              <div className="flex items-center gap-2 text-sky-900 font-bold text-sm font-heading">
+                <Edit3 className="w-5 h-5 text-sky-700" />
+                <span>تعديل بيانات الطبيب: {editingProfileDoc.name}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingProfileDoc(null)}
+                className="p-1 text-slate-400 hover:text-slate-600 rounded cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveProfileUpdate} className="p-5 space-y-3.5">
+              <div className="form-group">
+                <label className="form-label">الاسم الكامل للطبيب <span className="text-rose-500">*</span></label>
+                <input
+                  type="text"
+                  required
+                  value={editDocName}
+                  onChange={(e) => setEditDocName(e.target.value)}
+                  className="form-input text-xs"
+                  placeholder="أدخل اسم الطبيب بالكامل"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="form-group">
+                  <label className="form-label">الدرجة العلمية / اللقب</label>
+                  <input
+                    type="text"
+                    value={editDocTitle}
+                    onChange={(e) => setEditDocTitle(e.target.value)}
+                    className="form-input text-xs"
+                    placeholder="أ.د / استشاري"
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">رقم الهاتف</label>
+                  <input
+                    type="text"
+                    value={editDocPhone}
+                    onChange={(e) => setEditDocPhone(e.target.value)}
+                    className="form-input text-xs font-mono"
+                    dir="ltr"
+                    placeholder="01XXXXXXXXX"
+                  />
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">جهة العمل</label>
+                <input
+                  type="text"
+                  value={editDocEmployer}
+                  onChange={(e) => setEditDocEmployer(e.target.value)}
+                  className="form-input text-xs"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="form-group">
+                  <label className="form-label">اللجنة الفرعية</label>
+                  <select
+                    value={editDocSubCommitteeId}
+                    onChange={(e) => setEditDocSubCommitteeId(e.target.value)}
+                    className="form-input text-xs"
+                  >
+                    {subCommittees.map((sc) => (
+                      <option key={sc.id} value={sc.id}>{sc.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="form-group">
+                  <label className="form-label">التخصص</label>
+                  <select
+                    value={editDocSpecialtyId}
+                    onChange={(e) => setEditDocSpecialtyId(e.target.value)}
+                    className="form-input text-xs"
+                  >
+                    <option value="">-- بدون تخصص محدد --</option>
+                    {specialties.map((sp) => (
+                      <option key={sp.id} value={sp.id}>{sp.name}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">ملاحظات</label>
+                <textarea
+                  rows={2}
+                  value={editDocNotes}
+                  onChange={(e) => setEditDocNotes(e.target.value)}
+                  className="form-input text-xs"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingProfileDoc(null);
+                    setError(null);
+                  }}
+                  className="btn-secondary text-xs px-4 py-2"
+                >
+                  إلغاء
+                </button>
+                <button
+                  type="submit"
+                  disabled={isPending}
+                  className="btn-primary text-xs px-5 py-2 font-bold"
+                >
+                  {isPending ? "جارٍ الحفظ..." : "حفظ التعديلات"}
                 </button>
               </div>
             </form>

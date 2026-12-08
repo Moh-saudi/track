@@ -79,7 +79,7 @@ export function CaseDetailsClient({
   const statusInfo = statusConfig[caseRecord.status] || { label: caseRecord.status, variant: "slate" };
 
   const canEdit =
-    (isCreatedByMe && caseRecord.status === "REGISTERED") ||
+    (currentRole === "REGISTRATION_CLERK" && caseRecord.status === "REGISTERED") ||
     currentRole === "ADMIN";
 
   const canRoute =
@@ -97,11 +97,11 @@ export function CaseDetailsClient({
 
   return (
     <div className="space-y-6 font-body pb-12">
-      {/* تنبيه لموظف التسجيل عند استعراض سجل زميل آخر */}
-      {currentRole === "REGISTRATION_CLERK" && !isCreatedByMe && (
+      {/* تنبيه لموظف التسجيل عند استعراض سجل تم توجيهه */}
+      {currentRole === "REGISTRATION_CLERK" && caseRecord.status !== "REGISTERED" && (
         <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-center gap-2 shadow-2xs">
           <AlertCircle className="w-4 h-4 text-amber-700 shrink-0" />
-          <span>هذا السجل تم قيده بواسطة زميل آخر ({caseRecord.createdBy?.fullName || "موظف تسجيل"}). يُعرض لك للاطلاع فقط.</span>
+          <span>تم توجيه هذا السجل إلى اللجنة الفرعية. يُعرض لك للاطلاع فقط.</span>
         </div>
       )}
 

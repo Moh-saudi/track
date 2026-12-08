@@ -78,10 +78,17 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const body = await req.json();
   const updateData: any = {};
   if (typeof body.active === "boolean") updateData.active = body.active;
-  if (body.name) updateData.name = String(body.name).trim();
-  if (body.title) updateData.title = String(body.title).trim();
-  if (body.employer) updateData.employer = String(body.employer).trim();
+  if (body.name !== undefined) {
+    const trimmedName = String(body.name || "").trim();
+    if (!trimmedName) {
+      return NextResponse.json({ error: "اسم الطبيب لا يمكن أن يكون فارغاً" }, { status: 400 });
+    }
+    updateData.name = trimmedName;
+  }
+  if (body.title !== undefined) updateData.title = body.title ? String(body.title).trim() : null;
+  if (body.employer !== undefined) updateData.employer = body.employer ? String(body.employer).trim() : "";
   if (body.specialtyId !== undefined) updateData.specialtyId = body.specialtyId || null;
+  if (body.subCommitteeId && role === "ADMIN") updateData.subCommitteeId = String(body.subCommitteeId);
   if (body.phone !== undefined) {
     if (body.phone && !isValidEgyptianPhone(body.phone)) {
       return NextResponse.json({ error: "رقم الهاتف يجب أن يتكون من 11 رقماً مصرياً يبدأ بـ 01 (مثال: 01012345678)" }, { status: 400 });

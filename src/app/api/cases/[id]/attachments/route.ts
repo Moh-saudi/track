@@ -20,17 +20,17 @@ import {
 
 const ALLOWED_EXTS = [".pdf", ".png", ".jpg", ".jpeg", ".doc", ".docx"];
 
-function canAccessCase(role: string, userId: string, userSubCommitteeId: string | null | undefined, record: any) {
+function canAccessCase(role: string, _userId: string, userSubCommitteeId: string | null | undefined, record: any) {
   return (
-    (role === "REGISTRATION_CLERK" && record.createdById === userId) ||
+    role === "REGISTRATION_CLERK" ||
     (role === "SUBCOMMITTEE_MEMBER" && !!userSubCommitteeId && record.subCommitteeId === userSubCommitteeId) ||
     can(role as any, "VIEW_ALL_CASES")
   );
 }
 
-function canUpload(role: string, userId: string, userSubCommitteeId: string | null | undefined, record: any) {
+function canUpload(role: string, _userId: string, userSubCommitteeId: string | null | undefined, record: any) {
   return (
-    (role === "REGISTRATION_CLERK" && record.createdById === userId) ||
+    role === "REGISTRATION_CLERK" ||
     (role === "SUBCOMMITTEE_MEMBER" && !!userSubCommitteeId && record.subCommitteeId === userSubCommitteeId) ||
     role === "FOLLOW_UP_OFFICER" || role === "ADMIN" || role === "RISK_OFFICER"
   );

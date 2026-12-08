@@ -28,11 +28,10 @@ export default async function EditCasePage({ params }: Props) {
     notFound();
   }
 
-  // التحقق من الصلاحيات: موظف التسجيل الذي أنشأ القيد أو المسؤول العام
-  const isCreator = caseRecord.createdById === userId;
+  // التحقق من الصلاحيات: موظف التسجيل والقيد أو المسؤول العام
   const isAdmin = role === "ADMIN";
 
-  if (!isAdmin && (!isCreator || role !== "REGISTRATION_CLERK")) {
+  if (!isAdmin && role !== "REGISTRATION_CLERK") {
     redirect("/dashboard/registration");
   }
 
