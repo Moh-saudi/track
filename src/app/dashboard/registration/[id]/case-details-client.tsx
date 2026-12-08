@@ -1,6 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { formatDate, formatDateTime } from "@/lib/formatters";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Badge } from "@/components/ui/Badge";
@@ -20,6 +22,8 @@ import {
   Activity,
   Download,
   Scale,
+  RotateCcw,
+  X,
 } from "lucide-react";
 
 interface Props {
@@ -27,6 +31,7 @@ interface Props {
   caseAuditLogs: any[];
   currentRole: string;
   currentUserId: string;
+  subCommittees?: Array<{ id: string; name: string }>;
 }
 
 export function CaseDetailsClient({
@@ -34,7 +39,50 @@ export function CaseDetailsClient({
   caseAuditLogs,
   currentRole,
   currentUserId,
+  subCommittees = [],
 }: Props) {
+  const router = useRouter();
+  const [transferModalOpen, setTransferModalOpen] = useState(false);
+  const [targetSubId, setTargetSubId] = useState<string>(caseRecord?.subCommittee?.id || "");
+  const [transferReason, setTransferReason] = useState("");
+  const [transferring, setTransferring] = useState(false);
+  const [transferError, setTransferError] = useState<string | null>(null);
+  const [transferSuccess, setTransferSuccess] = useState<string | null>(null);
+
+  async function handleAdminTransfer(action: "TRANSFER" | "REVERT") {
+    if (!caseRecord) return;
+    if (action === "TRANSFER" && !targetSubId) {
+      setTransferError("يرجى اختيار اللجنة الفرعية المستهدفة");
+      return;
+    }
+    setTransferring(true);
+    setTransferError(null);
+    setTransferSuccess(null);
+    try {
+      const res = await fetch(`/api/cases/${caseRecord.id}/admin-transfer`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action,
+          subCommitteeId: action === "TRANSFER" ? targetSubId : undefined,
+          reason: transferReason.trim() || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "تعذر تنفيذ الإجراء");
+      setTransferSuccess(data.message || "تم تنفيذ الإجراء بنجاح");
+      setTimeout(() => {
+        setTransferModalOpen(false);
+        setTransferSuccess(null);
+        setTransferReason("");
+        router.refresh();
+      }, 1000);
+    } catch (err: any) {
+      setTransferError(err.message || "حدث خطأ أثناء تنفيذ الإجراء");
+    } finally {
+      setTransferring(false);
+    }
+  }
   if (!caseRecord) {
     return (
       <div className="p-6 sm:p-12 max-w-lg mx-auto text-center space-y-4 font-body" dir="rtl">
@@ -140,6 +188,24 @@ export function CaseDetailsClient({
                 <Stethoscope className="w-4 h-4" />
                 <span>متابعة أعمال اللجنة الفرعية</span>
               </Link>
+            )}
+
+            {/* زر مباشر للأدمن لتغيير اللجنة الفرعية أو إلغاء التوجيه */}
+            {currentRole === "ADMIN" && (
+              <button
+                type="button"
+                onClick={() => {
+                  setTargetSubId(caseRecord.subCommittee?.id || "");
+                  setTransferReason("");
+                  setTransferError(null);
+                  setTransferSuccess(null);
+                  setTransferModalOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 h-10 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold font-heading transition-colors shadow-xs cursor-pointer"
+              >
+                <RotateCcw className="w-4 h-4" />
+                <span>تغيير اللجنة / إلغاء التوجيه</span>
+              </button>
             )}
 
             {/* رابط اللجنة العليا إذا كان السجل بانتظار قرارها */}
@@ -510,6 +576,106 @@ export function CaseDetailsClient({
           </div>
         </div>
       </div>
+
+      {/* ─── نافذة تغيير اللجنة الفرعية / إلغاء التوجيه المباشر للأدمن ─── */}
+      {transferModalOpen && currentRole === "ADMIN" && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in-50">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden font-body">
+            <div className="p-4 border-b border-slate-200 bg-amber-50 flex items-center justify-between">
+              <div className="flex items-center gap-2 text-amber-900 font-bold text-sm font-heading">
+                <RotateCcw className="w-4 h-4 text-amber-700" />
+                <span>تغيير اللجنة الفرعية أو إلغاء التوجيه</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTransferModalOpen(false)}
+                className="p-1 text-slate-400 hover:text-slate-600 rounded cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4 text-xs">
+              {transferError && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 font-semibold">
+                  {transferError}
+                </div>
+              )}
+              {transferSuccess && (
+                <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span>{transferSuccess}</span>
+                </div>
+              )}
+
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                <div className="flex justify-between">
+                  <span className="text-slate-500">اللجنة الحالية:</span>
+                  <span className="font-bold text-slate-900">{caseRecord.subCommittee?.name || "غير موجه"}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">الحالة:</span>
+                  <span className="font-bold text-slate-900">{statusInfo.label}</span>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-slate-700 font-bold mb-1">
+                  اختر اللجنة الفرعية الجديدة:
+                </label>
+                <select
+                  value={targetSubId}
+                  onChange={(e) => setTargetSubId(e.target.value)}
+                  className="w-full h-10 px-3 rounded-xl border border-slate-300 bg-white font-semibold text-slate-800 focus:border-teal-600 text-xs"
+                >
+                  <option value="">-- اختر اللجنة الفرعية --</option>
+                  {subCommittees.map((sc) => (
+                    <option key={sc.id} value={sc.id}>
+                      {sc.name}
+                      {caseRecord.subCommittee?.id === sc.id ? " (الحالية)" : ""}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-slate-700 font-bold mb-1">
+                  سبب التحويل / الملاحظات (اختياري):
+                </label>
+                <input
+                  type="text"
+                  value={transferReason}
+                  onChange={(e) => setTransferReason(e.target.value)}
+                  placeholder="مثال: تحويل خاطئ للجنة — تصحيح الاختصاص"
+                  className="w-full h-10 px-3 rounded-xl border border-slate-300 bg-white focus:border-teal-600"
+                />
+              </div>
+
+              <div className="flex flex-col gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  disabled={transferring || !targetSubId}
+                  onClick={() => handleAdminTransfer("TRANSFER")}
+                  className="w-full h-10 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white font-bold transition-colors cursor-pointer"
+                >
+                  {transferring ? "جارٍ التنفيذ..." : "تحويل السجل إلى اللجنة المختارة"}
+                </button>
+
+                {caseRecord.subCommittee && (
+                  <button
+                    type="button"
+                    disabled={transferring}
+                    onClick={() => handleAdminTransfer("REVERT")}
+                    className="w-full h-9 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-bold transition-colors cursor-pointer"
+                  >
+                    إلغاء التوجيه وإعادته لقائمة بانتظار التوجيه
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -23,6 +23,7 @@ import {
   RotateCcw,
   Lock,
   X,
+  Search,
 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
@@ -127,6 +128,7 @@ export function FollowUpDashboardClient({
   const router = useRouter();
   const isAdmin = (currentUser as any)?.role === "ADMIN";
   const [activeTab, setActiveTab] = useState<"overview" | "unassigned" | "timeline">(initialTab);
+  const [searchQuery, setSearchQuery] = useState("");
 
   // حالة إلغاء التوجيه من قبل الأدمن
   const [revertingCase, setRevertingCase] = useState<SerializedFollowUpCase | null>(null);
@@ -164,20 +166,50 @@ export function FollowUpDashboardClient({
   }
 
   const now = new Date();
+  const normalizedQuery = searchQuery
+    .trim()
+    .toLowerCase()
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/ة/g, "ه");
+
+  function matchesFollowUpSearch(c: SerializedFollowUpCase) {
+    if (!normalizedQuery) return true;
+    const hay = [
+      c.caseNumber,
+      c.prosecutionCaseNumber,
+      c.complainantName,
+      c.respondentName,
+      c.prosecution,
+      c.partialProsecution,
+      c.entityName,
+      c.hospitalName,
+      c.subCommittee?.name,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase()
+      .replace(/[أإآ]/g, "ا")
+      .replace(/ى/g, "ي")
+      .replace(/ة/g, "ه");
+    return hay.includes(normalizedQuery);
+  }
 
   // 1. السجلات غير الموزعة (بانتظار التوجيه)
-  const unassignedCases = cases.filter((c) => c.status === "REGISTERED" || !c.subCommitteeId);
+  const allUnassignedCases = cases.filter((c) => c.status === "REGISTERED" || !c.subCommitteeId);
+  const unassignedCases = allUnassignedCases.filter(matchesFollowUpSearch);
 
   // السجلات التي تأخر توزيعها أكثر من 3 أيام من تاريخ قيدها
-  const delayedUnassigned = unassignedCases.filter((c) => {
+  const delayedUnassigned = allUnassignedCases.filter((c) => {
     const diffDays = Math.floor((now.getTime() - new Date(c.createdAt).getTime()) / (1000 * 60 * 60 * 24));
     return diffDays >= 3;
   });
 
   // 2. السجلات قيد دراسة اللجان الفرعية لمتابعة المدد الزمنية
-  const inReviewCases = cases.filter(
+  const allInReviewCases = cases.filter(
     (c) => c.subCommitteeId && (c.status === "UNDER_SUBCOMMITTEE_REVIEW" || c.status === "REFERRED_FOR_REVIEW")
   );
+  const inReviewCases = allInReviewCases.filter(matchesFollowUpSearch);
 
   let onTrackCount = 0;
   let nearingDeadlineCount = 0;
@@ -209,8 +241,8 @@ export function FollowUpDashboardClient({
         }}
       />
 
-      {/* ─── شريط التبويب الأنيق والهادئ ─── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-3">
+      {/* ─── شريط التبويب والبحث الفوري ─── */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-200 pb-3">
         <div className="flex items-center gap-2 flex-wrap">
           <button
             type="button"
@@ -390,6 +422,30 @@ export function FollowUpDashboardClient({
               />
             </div>
           </div>
+        </div>
+      )}
+
+      {/* ─── شريط البحث السريع داخل مرصد التوجيه ─── */}
+      {activeTab !== "overview" && (
+        <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3 py-2 shadow-2xs">
+          <Search className="w-4 h-4 text-slate-400 shrink-0" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="بحث فوري برقم الوارد، رقم القضية، اسم الشاكي، النيابة، أو اللجنة الفرعية..."
+            className="w-full text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none bg-transparent"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery("")}
+              className="p-1 text-slate-400 hover:text-slate-600 rounded cursor-pointer"
+              title="مسح البحث"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
       )}
 

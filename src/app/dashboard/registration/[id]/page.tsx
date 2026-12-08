@@ -29,13 +29,14 @@ export default async function RegistrationCaseDetailsPage({ params }: Props) {
     const currentUserId = (session.user as any)?.id || "";
 
     // استعلامات فرعية خفيفة وموازية لا ترهق ذاكرة WASM ولا تسبب Error 1102
-    const [caseRecord, specialties, attachments, auditLogs] = await Promise.all([
+    const [caseRecord, specialties, attachments, auditLogs, subCommittees] = await Promise.all([
       prisma.case.findUnique({
         where: { id: id },
         select: {
           id: true,
           caseNumber: true,
           caseYear: true,
+          reportYear: true,
           prosecutionCaseNumber: true,
           registrationType: true,
           complainantName: true,
@@ -90,6 +91,13 @@ export default async function RegistrationCaseDetailsPage({ params }: Props) {
         orderBy: { createdAt: "desc" },
         take: 10,
       }),
+      currentRole === "ADMIN"
+        ? prisma.subCommittee.findMany({
+            where: { active: true },
+            select: { id: true, name: true },
+            orderBy: { name: "asc" },
+          })
+        : Promise.resolve([]),
     ]);
 
     if (!caseRecord) {
@@ -128,6 +136,7 @@ export default async function RegistrationCaseDetailsPage({ params }: Props) {
         caseAuditLogs={serializedAuditLogs}
         currentRole={currentRole}
         currentUserId={currentUserId}
+        subCommittees={subCommittees || []}
       />
     );
   } catch (err: any) {
