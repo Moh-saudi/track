@@ -9,7 +9,8 @@ import { getApprovedAllowanceRates } from "@/lib/finance-config";
 const schema = z.object({
   meetingDate: z.string().min(1),
   decisionType: z.enum(["APPROVE", "REFER_BACK", "DIFFERENT"]),
-  decisionDetails: z.string().min(1, "تفاصيل القرار مطلوبة"),
+  decisionDetails: z.string().optional().default(""),
+  finding: z.string().optional().nullable(),
   referredSubCommitteeId: z.string().optional(),
 }).refine((d) => d.decisionType !== "REFER_BACK" || !!d.referredSubCommitteeId, {
   message: "يجب تحديد اللجنة الفرعية المحال إليها",
@@ -48,16 +49,54 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         if (!target || !target.active) throw new Error("INVALID_SUBCOMMITTEE");
       }
 
+      const trimmedFinding = data.finding?.trim() || null;
+      const trimmedDetails = (data.decisionDetails || "").trim();
+      const storedDetails = trimmedDetails || trimmedFinding || "";
+
       const decision = await tx.supremeDecision.create({
         data: {
           caseId: id,
           meetingDate,
           decisionType: data.decisionType,
-          decisionDetails: data.decisionDetails.trim(),
+          decisionDetails: storedDetails,
           referredSubCommitteeId: data.decisionType === "REFER_BACK" ? data.referredSubCommitteeId : null,
           decidedById: user.id,
         },
       });
+
+      // عكس قرار اللجنة العليا (من الخيارات الخمسة) على سجل اللجنة الفرعية ليسمّع في تقاريرها ولوحتها
+      if (data.decisionType !== "REFER_BACK" && trimmedFinding) {
+        const latestAction = await tx.caseAction.findFirst({
+          where: { caseId: id },
+          orderBy: { createdAt: "desc" },
+        });
+        if (latestAction) {
+          const isPlaceholderText =
+            !latestAction.reportText ||
+            latestAction.reportText.includes("(بدون توصيف فرعي)");
+          await tx.caseAction.update({
+            where: { id: latestAction.id },
+            data: {
+              faultDescription: trimmedFinding,
+              actionTaken: trimmedFinding,
+              ...(isPlaceholderText ? { reportText: trimmedDetails || trimmedFinding } : {}),
+            },
+          });
+        } else {
+          await tx.caseAction.create({
+            data: {
+              caseId: id,
+              receivedDate: meetingDate,
+              meetingDate,
+              reportDate: meetingDate,
+              faultDescription: trimmedFinding,
+              actionTaken: trimmedFinding,
+              reportText: trimmedDetails || trimmedFinding,
+              recordedById: user.id,
+            },
+          });
+        }
+      }
 
       const nextStatus = data.decisionType === "REFER_BACK" ? "REFERRED_FOR_REVIEW" : "APPROVED";
       const updated = await tx.case.update({
@@ -169,7 +208,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       }
 
       return { decision, case: updated };
-    });
+    }, { maxWait: 10000, timeout: 20000 });
 
     return NextResponse.json(result, { status: 201 });
   } catch (error) {

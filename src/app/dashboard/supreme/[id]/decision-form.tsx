@@ -3,6 +3,10 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, RotateCcw, FileText, AlertTriangle, ShieldCheck } from "lucide-react";
+import {
+  SUBCOMMITTEE_FINDINGS,
+  SubCommitteeFinding,
+} from "@/lib/subcommittee-findings";
 
 const DECISION_OPTIONS = [
   {
@@ -41,6 +45,10 @@ export function DecisionForm({
   const [isPending, startTransition] = useTransition();
   const [meetingDate,           setMeetingDate]           = useState("");
   const [decisionType,          setDecisionType]          = useState<"APPROVE" | "REFER_BACK" | "DIFFERENT">("APPROVE");
+  const initialFinding = SUBCOMMITTEE_FINDINGS.includes(subCommitteeFinding as SubCommitteeFinding)
+    ? (subCommitteeFinding as SubCommitteeFinding)
+    : "";
+  const [selectedFinding,       setSelectedFinding]       = useState<SubCommitteeFinding | "">(initialFinding);
   const [decisionDetails,       setDecisionDetails]       = useState("");
   const [referredSubCommitteeId, setReferredSubCommitteeId] = useState("");
   const [error,                 setError]                 = useState<string | null>(null);
@@ -49,6 +57,19 @@ export function DecisionForm({
     e.preventDefault();
     setError(null);
 
+    if (!meetingDate) {
+      setError("يرجى تحديد تاريخ انعقاد اللجنة العليا");
+      return;
+    }
+    if (decisionType !== "REFER_BACK" && !selectedFinding) {
+      setError("يرجى اختيار قرار التوصيف الطبي من الخيارات الخمسة المعتمدة");
+      return;
+    }
+    if (decisionType === "REFER_BACK" && !referredSubCommitteeId) {
+      setError("يرجى اختيار اللجنة الفرعية المحال إليها");
+      return;
+    }
+
     startTransition(async () => {
       const res = await fetch(`/api/cases/${caseId}/decision`, {
         method: "POST",
@@ -56,6 +77,7 @@ export function DecisionForm({
         body: JSON.stringify({
           meetingDate,
           decisionType,
+          finding: decisionType !== "REFER_BACK" ? selectedFinding || undefined : undefined,
           decisionDetails,
           referredSubCommitteeId: decisionType === "REFER_BACK" ? referredSubCommitteeId : undefined,
         }),
@@ -153,18 +175,56 @@ export function DecisionForm({
         </div>
       )}
 
+      {/* الخيارات الخمسة للتوصيف الطبي — تظهر عند الاعتماد أو القرار المختلف وتسمّع لدى اللجنة الفرعية */}
+      {decisionType !== "REFER_BACK" && (
+        <div className="form-group">
+          <label className="label label-required">
+            قرار التوصيف الطبي والمسؤولية المهنية
+          </label>
+          <div className="grid grid-cols-1 gap-2.5 mt-1">
+            {SUBCOMMITTEE_FINDINGS.map((finding) => {
+              const isSelected = selectedFinding === finding;
+              return (
+                <label
+                  key={finding}
+                  className={`flex items-center justify-between gap-3 p-3 rounded-xl border-2 cursor-pointer transition-all duration-150 ${
+                    isSelected
+                      ? "border-teal-500 bg-teal-50/70 text-teal-950 shadow-2xs"
+                      : "border-slate-200 hover:border-slate-300 bg-white text-slate-800"
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <input
+                      type="radio"
+                      name="supremeFinding"
+                      value={finding}
+                      checked={isSelected}
+                      onChange={() => setSelectedFinding(finding)}
+                      className="accent-teal-600 w-4 h-4"
+                    />
+                    <span className="font-bold text-sm font-heading">{finding}</span>
+                  </div>
+                  <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${isSelected ? "bg-teal-600 text-white" : "bg-slate-100 text-slate-600"}`}>
+                    {isSelected ? "مختار" : "خيار معتمد"}
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* تفاصيل القرار */}
       <div className="form-group">
-        <label htmlFor="decisionDetails" className="label label-required">
+        <label htmlFor="decisionDetails" className="label">
           تفاصيل القرار ومبرراته
         </label>
         <textarea
           id="decisionDetails"
           rows={5}
-          required
           value={decisionDetails}
           onChange={e => setDecisionDetails(e.target.value)}
-          placeholder="اكتب تفاصيل القرار ومبرراته بشكل كامل..."
+          placeholder="اكتب تفاصيل القرار ومبرراته..."
           className="input resize-none"
         />
         <span className="text-xs text-gray-400 block mt-1 text-left">{decisionDetails.length} حرف</span>
@@ -174,7 +234,7 @@ export function DecisionForm({
       <div className="pt-3 border-t border-slate-100">
         <button
           type="submit"
-          disabled={isPending || !meetingDate || !decisionDetails}
+          disabled={isPending || !meetingDate || (decisionType !== "REFER_BACK" && !selectedFinding) || (decisionType === "REFER_BACK" && !referredSubCommitteeId)}
           className="w-full h-11 bg-teal-600 hover:bg-teal-700 text-white font-semibold rounded-xl flex items-center justify-center gap-2 transition-colors disabled:opacity-50 font-heading"
         >
           {isPending ? (

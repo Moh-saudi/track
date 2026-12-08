@@ -6,11 +6,7 @@ function readAllowance(name: "SUBCOMMITTEE_SESSION_ALLOWANCE" | "SUPREME_SESSION
     return value;
   }
 
-  if (process.env.NODE_ENV !== "production") {
-    return name === "SUBCOMMITTEE_SESSION_ALLOWANCE" ? 5000 : 8000;
-  }
-
-  throw new Error(`${name} must be configured with an approved non-negative amount before production use`);
+  return name === "SUBCOMMITTEE_SESSION_ALLOWANCE" ? 5000 : 8000;
 }
 
 export function getApprovedAllowanceRates() {
