@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, RotateCcw, FileText, AlertTriangle, ShieldCheck } from "lucide-react";
+import { CheckCircle2, RotateCcw, FileText, ShieldCheck } from "lucide-react";
 import {
   SUBCOMMITTEE_FINDINGS,
   SubCommitteeFinding,
@@ -11,26 +11,23 @@ import {
 const DECISION_OPTIONS = [
   {
     value: "APPROVE",
-    label: "اعتماد قرار اللجنة الفرعية",
-    description: "الموافقة على قرار اللجنة الفرعية كما هو",
+    label: "اعتماد قرار الفرعية",
     icon: CheckCircle2,
-    cls: "border-emerald-400 bg-emerald-50 text-emerald-700",
+    activeCls: "border-emerald-500 bg-emerald-50 text-emerald-800",
   },
   {
     value: "REFER_BACK",
     label: "إحالة لإعادة الدراسة",
-    description: "إعادة القضية للجنة فرعية أخرى أو نفس اللجنة",
     icon: RotateCcw,
-    cls: "border-amber-400 bg-amber-50 text-amber-700",
+    activeCls: "border-amber-500 bg-amber-50 text-amber-800",
   },
   {
     value: "DIFFERENT",
     label: "قرار مختلف",
-    description: "إصدار قرار مغاير لقرار اللجنة الفرعية",
     icon: FileText,
-    cls: "border-purple-400 bg-purple-50 text-purple-700",
+    activeCls: "border-purple-500 bg-purple-50 text-purple-800",
   },
-];
+] as const;
 
 export function DecisionForm({
   caseId,
@@ -43,15 +40,15 @@ export function DecisionForm({
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
-  const [meetingDate,           setMeetingDate]           = useState("");
-  const [decisionType,          setDecisionType]          = useState<"APPROVE" | "REFER_BACK" | "DIFFERENT">("APPROVE");
+  const [meetingDate, setMeetingDate] = useState("");
+  const [decisionType, setDecisionType] = useState<"APPROVE" | "REFER_BACK" | "DIFFERENT">("APPROVE");
   const initialFinding = SUBCOMMITTEE_FINDINGS.includes(subCommitteeFinding as SubCommitteeFinding)
     ? (subCommitteeFinding as SubCommitteeFinding)
     : "";
-  const [selectedFinding,       setSelectedFinding]       = useState<SubCommitteeFinding | "">(initialFinding);
-  const [decisionDetails,       setDecisionDetails]       = useState("");
+  const [selectedFinding, setSelectedFinding] = useState<SubCommitteeFinding | "">(initialFinding);
+  const [decisionDetails, setDecisionDetails] = useState("");
   const [referredSubCommitteeId, setReferredSubCommitteeId] = useState("");
-  const [error,                 setError]                 = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -95,118 +92,115 @@ export function DecisionForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate>
-      {subCommitteeFinding && (
-        <div className="p-3.5 mb-4 rounded-xl bg-teal-50 border border-teal-200 text-teal-950 text-xs">
-          <span className="text-[11px] font-bold text-teal-800 block mb-0.5">دراسة اللجنة الفرعية المعروضة:</span>
-          <span className="text-sm font-black font-heading text-slate-900 block">{subCommitteeFinding}</span>
+    <form onSubmit={handleSubmit} noValidate className="space-y-3.5 text-xs">
+      {error && (
+        <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 font-semibold">
+          {error}
         </div>
       )}
-      {error && <div className="alert-error mb-4">{error}</div>}
 
-      {/* تاريخ الانعقاد */}
-      <div className="form-group">
-        <label htmlFor="meetingDate" className="label label-required">
-          تاريخ انعقاد اللجنة العليا
-        </label>
-        <input
-          id="meetingDate"
-          type="date"
-          required
-          value={meetingDate}
-          onChange={e => setMeetingDate(e.target.value)}
-          className="input"
-        />
+      {/* الصف الأول: تاريخ الانعقاد + اللجنة المحال إليها (عند الإحالة) */}
+      <div className={`grid grid-cols-1 ${decisionType === "REFER_BACK" ? "sm:grid-cols-2" : ""} gap-3`}>
+        <div>
+          <label htmlFor="meetingDate" className="block text-slate-700 font-bold mb-1">
+            تاريخ انعقاد اللجنة العليا <span className="text-rose-500">*</span>
+          </label>
+          <input
+            id="meetingDate"
+            type="date"
+            required
+            value={meetingDate}
+            onChange={(e) => setMeetingDate(e.target.value)}
+            className="w-full h-9 px-3 rounded-lg border border-slate-300 bg-white text-xs focus:border-teal-600 focus:outline-none"
+          />
+        </div>
+
+        {decisionType === "REFER_BACK" && (
+          <div>
+            <label htmlFor="referredSC" className="block text-slate-700 font-bold mb-1">
+              اللجنة الفرعية المحال إليها <span className="text-rose-500">*</span>
+            </label>
+            <select
+              id="referredSC"
+              required
+              value={referredSubCommitteeId}
+              onChange={(e) => setReferredSubCommitteeId(e.target.value)}
+              className="w-full h-9 px-3 rounded-lg border border-slate-300 bg-white text-xs font-semibold focus:border-teal-600 focus:outline-none"
+            >
+              <option value="">— اختر اللجنة —</option>
+              {subCommittees.map((sc) => (
+                <option key={sc.id} value={sc.id}>
+                  {sc.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
       </div>
 
-      {/* نوع القرار — بطاقات اختيار */}
-      <div className="form-group">
-        <label className="label label-required">نوع القرار</label>
-        <div className="grid grid-cols-1 gap-3 mt-1">
-          {DECISION_OPTIONS.map(opt => {
+      {/* الصف الثاني: نوع القرار في 3 أزرار أفقية مضغوطة */}
+      <div>
+        <label className="block text-slate-700 font-bold mb-1.5">
+          نوع القرار <span className="text-rose-500">*</span>
+        </label>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          {DECISION_OPTIONS.map((opt) => {
             const OptionIcon = opt.icon;
+            const active = decisionType === opt.value;
             return (
               <label
                 key={opt.value}
-                className={`flex items-start gap-3 p-3 rounded-xl border-2 cursor-pointer transition-all duration-150
-                  ${decisionType === opt.value ? opt.cls + " border-current" : "border-slate-200 hover:border-slate-300 bg-white"}`}
+                className={`flex items-center gap-2 px-3 py-2 rounded-lg border-2 cursor-pointer transition-all ${
+                  active
+                    ? opt.activeCls
+                    : "border-slate-200 hover:border-slate-300 bg-white text-slate-700"
+                }`}
               >
                 <input
                   type="radio"
                   name="decisionType"
                   value={opt.value}
-                  checked={decisionType === opt.value}
-                  onChange={() => setDecisionType(opt.value as any)}
-                  className="mt-1 accent-teal-600"
+                  checked={active}
+                  onChange={() => setDecisionType(opt.value)}
+                  className="accent-teal-600 shrink-0"
                 />
-                <div>
-                  <div className="flex items-center gap-2">
-                    <OptionIcon className="w-4 h-4" />
-                    <span className="font-semibold text-sm font-heading">{opt.label}</span>
-                  </div>
-                  <p className="text-xs text-slate-500 mt-0.5">{opt.description}</p>
-                </div>
+                <OptionIcon className="w-3.5 h-3.5 shrink-0" />
+                <span className="font-bold text-xs font-heading leading-tight">{opt.label}</span>
               </label>
             );
           })}
         </div>
       </div>
 
-      {/* اللجنة المحال إليها — تظهر فقط عند اختيار REFER_BACK */}
-      {decisionType === "REFER_BACK" && (
-        <div className="form-group">
-          <label htmlFor="referredSC" className="label label-required">
-            اللجنة الفرعية المحال إليها
-          </label>
-          <select
-            id="referredSC"
-            required
-            value={referredSubCommitteeId}
-            onChange={e => setReferredSubCommitteeId(e.target.value)}
-            className="input"
-          >
-            <option value="">— اختر اللجنة —</option>
-            {subCommittees.map(sc => (
-              <option key={sc.id} value={sc.id}>
-                {sc.name}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
-
-      {/* الخيارات الخمسة للتوصيف الطبي — تظهر عند الاعتماد أو القرار المختلف وتسمّع لدى اللجنة الفرعية */}
+      {/* الصف الثالث: الخيارات الخمسة للتوصيف الطبي في شبكة ثنائية مضغوطة */}
       {decisionType !== "REFER_BACK" && (
-        <div className="form-group">
-          <label className="label label-required">
-            قرار التوصيف الطبي والمسؤولية المهنية
+        <div>
+          <label className="block text-slate-700 font-bold mb-1.5">
+            قرار التوصيف الطبي والمسؤولية المهنية <span className="text-rose-500">*</span>
           </label>
-          <div className="grid grid-cols-1 gap-2.5 mt-1">
-            {SUBCOMMITTEE_FINDINGS.map((finding) => {
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {SUBCOMMITTEE_FINDINGS.map((finding, idx) => {
               const isSelected = selectedFinding === finding;
               return (
                 <label
                   key={finding}
-                  className={`flex items-center justify-between gap-3 p-3 rounded-xl border-2 cursor-pointer transition-all duration-150 ${
+                  className={`flex items-center gap-2.5 px-3 py-2 rounded-lg border-2 cursor-pointer transition-all ${
+                    idx === SUBCOMMITTEE_FINDINGS.length - 1 ? "sm:col-span-2" : ""
+                  } ${
                     isSelected
-                      ? "border-teal-500 bg-teal-50/70 text-teal-950 shadow-2xs"
+                      ? "border-teal-600 bg-teal-50/80 text-teal-950"
                       : "border-slate-200 hover:border-slate-300 bg-white text-slate-800"
                   }`}
                 >
-                  <div className="flex items-center gap-3">
-                    <input
-                      type="radio"
-                      name="supremeFinding"
-                      value={finding}
-                      checked={isSelected}
-                      onChange={() => setSelectedFinding(finding)}
-                      className="accent-teal-600 w-4 h-4"
-                    />
-                    <span className="font-bold text-sm font-heading">{finding}</span>
-                  </div>
-                  <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${isSelected ? "bg-teal-600 text-white" : "bg-slate-100 text-slate-600"}`}>
-                    {isSelected ? "مختار" : "خيار معتمد"}
-                  </span>
+                  <input
+                    type="radio"
+                    name="supremeFinding"
+                    value={finding}
+                    checked={isSelected}
+                    onChange={() => setSelectedFinding(finding)}
+                    className="accent-teal-600 w-3.5 h-3.5 shrink-0"
+                  />
+                  <span className="font-bold text-xs font-heading leading-snug">{finding}</span>
                 </label>
               );
             })}
@@ -214,46 +208,45 @@ export function DecisionForm({
         </div>
       )}
 
-      {/* تفاصيل القرار */}
-      <div className="form-group">
-        <label htmlFor="decisionDetails" className="label">
+      {/* الصف الرابع: تفاصيل القرار ومبرراته */}
+      <div>
+        <label htmlFor="decisionDetails" className="block text-slate-700 font-bold mb-1">
           تفاصيل القرار ومبرراته
         </label>
         <textarea
           id="decisionDetails"
-          rows={5}
+          rows={2}
           value={decisionDetails}
-          onChange={e => setDecisionDetails(e.target.value)}
+          onChange={(e) => setDecisionDetails(e.target.value)}
           placeholder="اكتب تفاصيل القرار ومبرراته..."
-          className="input resize-none"
+          className="w-full p-2.5 rounded-lg border border-slate-300 bg-white text-xs leading-relaxed focus:border-teal-600 focus:outline-none resize-y"
         />
-        <span className="text-xs text-gray-400 block mt-1 text-left">{decisionDetails.length} حرف</span>
       </div>
 
       {/* زر الاعتماد */}
-      <div className="pt-3 border-t border-slate-100">
+      <div className="pt-2 border-t border-slate-100">
         <button
           type="submit"
-          disabled={isPending || !meetingDate || (decisionType !== "REFER_BACK" && !selectedFinding) || (decisionType === "REFER_BACK" && !referredSubCommitteeId)}
-          className="w-full h-11 bg-teal-600 hover:bg-teal-700 text-white font-semibold rounded-xl flex items-center justify-center gap-2 transition-colors disabled:opacity-50 font-heading"
+          disabled={
+            isPending ||
+            !meetingDate ||
+            (decisionType !== "REFER_BACK" && !selectedFinding) ||
+            (decisionType === "REFER_BACK" && !referredSubCommitteeId)
+          }
+          className="w-full h-10 bg-teal-600 hover:bg-teal-700 text-white font-bold rounded-lg flex items-center justify-center gap-2 transition-colors disabled:opacity-50 font-heading cursor-pointer"
         >
           {isPending ? (
             <>
-              <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-              <span>جارِ اعتماد القرار...</span>
+              <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+              <span>جارٍ اعتماد وحفظ القرار...</span>
             </>
           ) : (
             <>
-              <ShieldCheck className="w-5 h-5" />
-              <span>اعتماد القرار النهائي</span>
+              <ShieldCheck className="w-4 h-4" />
+              <span>اعتماد وحفظ قرار اللجنة العليا</span>
             </>
           )}
         </button>
-
-        <p className="text-xs text-amber-700 mt-2 text-center flex items-center justify-center gap-1 font-body">
-          <AlertTriangle className="w-3.5 h-3.5" />
-          <span>هذا الإجراء نهائي ولا يمكن التراجع عنه</span>
-        </p>
       </div>
     </form>
   );
