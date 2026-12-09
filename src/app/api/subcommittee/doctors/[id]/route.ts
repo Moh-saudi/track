@@ -67,7 +67,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (!session?.user) return NextResponse.json({ error: "غير مصرح" }, { status: 401 });
 
   const role = (session.user as any).role;
+  const userEmail = String(session.user.email || "").trim().toLowerCase();
   const userSubCommitteeId = (session.user as any).subCommitteeId;
+  const isDoctorProfileEditor = role === "ADMIN" || userEmail === "ayman@track.gov";
   const doctor = await prisma.subCommitteeDoctor.findUnique({ where: { id: id } });
   if (!doctor) return NextResponse.json({ error: "الطبيب غير مسجل" }, { status: 404 });
 
@@ -88,7 +90,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (body.title !== undefined) updateData.title = body.title ? String(body.title).trim() : null;
   if (body.employer !== undefined) updateData.employer = body.employer ? String(body.employer).trim() : "";
   if (body.specialtyId !== undefined) updateData.specialtyId = body.specialtyId || null;
-  if (body.subCommitteeId && role === "ADMIN") updateData.subCommitteeId = String(body.subCommitteeId);
+  if (body.subCommitteeId && isDoctorProfileEditor) updateData.subCommitteeId = String(body.subCommitteeId);
   if (body.phone !== undefined) {
     if (body.phone && !isValidEgyptianPhone(body.phone)) {
       return NextResponse.json({ error: "رقم الهاتف يجب أن يتكون من 11 رقماً مصرياً يبدأ بـ 01 (مثال: 01012345678)" }, { status: 400 });
@@ -157,7 +159,9 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   if (!session?.user) return NextResponse.json({ error: "غير مصرح" }, { status: 401 });
 
   const role = (session.user as any).role;
+  const userEmail = String(session.user.email || "").trim().toLowerCase();
   const userSubCommitteeId = (session.user as any).subCommitteeId;
+  const isDoctorProfileEditor = role === "ADMIN" || userEmail === "ayman@track.gov";
   const doctor = await prisma.subCommitteeDoctor.findUnique({
     where: { id: id },
     include: { reviewAssignments: true },

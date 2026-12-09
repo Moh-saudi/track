@@ -90,11 +90,13 @@ interface Doctor {
 export default function SubcommitteeDoctorsPage() {
   const sessionResult = useSession();
   const session = sessionResult?.data;
-  const [currentUser, setCurrentUser] = useState<{ role?: string; subCommitteeId?: string | null } | null>(null);
+  const [currentUser, setCurrentUser] = useState<{ role?: string; email?: string | null; subCommitteeId?: string | null } | null>(null);
 
   const role = currentUser?.role || (session?.user as any)?.role;
+  const userEmail = (currentUser?.email || session?.user?.email || "").trim().toLowerCase();
   const userSubCommitteeId = currentUser !== null ? currentUser.subCommitteeId : (session?.user as any)?.subCommitteeId;
   const canManageAllCommittees = role === "ADMIN" || (role === "SUBCOMMITTEE_MEMBER" && !userSubCommitteeId);
+  const canEditDoctorProfile = role === "ADMIN" || userEmail === "ayman@track.gov";
 
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [specialties, setSpecialties] = useState<Specialty[]>([]);
@@ -1260,7 +1262,7 @@ export default function SubcommitteeDoctorsPage() {
                         <span>الماليات</span>
                       </button>
 
-                      {role === "ADMIN" && (
+                      {canEditDoctorProfile && (
                         <button
                           type="button"
                           onClick={() => openProfileModal(doc)}
@@ -1335,7 +1337,7 @@ export default function SubcommitteeDoctorsPage() {
               </div>
 
               <div className="flex items-center gap-2">
-                {role === "ADMIN" && (
+                {canEditDoctorProfile && (
                   <button
                     type="button"
                     onClick={() => openProfileModal(viewingDoctor)}
