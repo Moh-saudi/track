@@ -33,10 +33,12 @@ import {
   CheckSquare,
   Square,
   Edit3,
+  FileSpreadsheet,
 } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { PageHeader, StatCard, Card, Table, TableHeader, TableBody, TableRow, TableHead, TableCell, Badge } from "@/components/ui";
 import { formatDate } from "@/lib/formatters";
+import { generateStyledProtectedExcel } from "@/lib/excel-export";
 
 interface Specialty {
   id: string;
@@ -508,6 +510,71 @@ export default function SubcommitteeDoctorsPage() {
     setSelectedStatusFilter("ALL");
   }
 
+  function handleExportAllDoctorsExcel() {
+    if (role !== "ADMIN") return;
+    const financialLabels: Record<string, string> = {
+      PAYROLL_CARD: "كارت مرتبات / ميزة",
+      BANK_CARD: "بطاقة بنكية",
+      BANK_ACCOUNT: "حساب بنكي",
+    };
+
+    const sortedDoctors = [...doctors].sort((a, b) => {
+      const commA = a.subCommittee?.name || "";
+      const commB = b.subCommittee?.name || "";
+      const commCmp = commA.localeCompare(commB, "ar");
+      if (commCmp !== 0) return commCmp;
+      return (a.name || "").localeCompare(b.name || "", "ar");
+    });
+
+    const todayStr = new Date().toISOString().split("T")[0];
+    generateStyledProtectedExcel({
+      fileName: `بيانات-الاطباء-كاملة-${todayStr}`,
+      sheetName: "سجل الأطباء الكامل",
+      reportTitle: "سجل بيانات الأطباء والاستشاريين الكامل (البيانات الأساسية والمالية)",
+      extractedBy: session?.user?.name || "مدير النظام",
+      filterSummary: "جميع الأطباء المسجلين بالمنظومة",
+      totalRecords: sortedDoctors.length,
+      isProtected: false,
+      columns: [
+        { header: "م", key: "serial", width: 8, align: "center", type: "Number" },
+        { header: "اللجنة الفرعية", key: "subCommittee", width: 30, align: "right" },
+        { header: "اسم الطبيب الاستشاري", key: "name", width: 32, align: "right" },
+        { header: "اللقب العلمي", key: "title", width: 16, align: "center" },
+        { header: "التخصص الطبي", key: "specialty", width: 26, align: "right" },
+        { header: "جهة العمل / المستشفى", key: "employer", width: 28, align: "right" },
+        { header: "الرقم القومي", key: "nationalId", width: 20, align: "center" },
+        { header: "رقم الهاتف", key: "phone", width: 16, align: "center" },
+        { header: "الحالة", key: "status", width: 12, align: "center" },
+        { header: "طريقة الصرف المالي", key: "financialType", width: 20, align: "center" },
+        { header: "اسم البنك", key: "bankName", width: 26, align: "right" },
+        { header: "رقم الكارت / الفيزا", key: "cardNumber", width: 22, align: "center" },
+        { header: "رقم الحساب البنكي", key: "accountNumber", width: 22, align: "center" },
+        { header: "رقم الآيبان (IBAN)", key: "iban", width: 28, align: "center" },
+        { header: "ملاحظات", key: "notes", width: 28, align: "right" },
+        { header: "تاريخ التسجيل", key: "createdAt", width: 16, align: "center" },
+      ],
+      rows: sortedDoctors.map((doc, idx) => ({
+        serial: idx + 1,
+        subCommittee: doc.subCommittee?.name || "غير محدد",
+        name: doc.name,
+        title: doc.title || "—",
+        specialty: doc.specialty?.name || "غير محدد",
+        employer: doc.employer || "—",
+        nationalId: doc.nationalId || "—",
+        phone: doc.phone || "—",
+        status: doc.active ? "نشط" : "موقوف مؤقتاً",
+        financialType: doc.financialType ? (financialLabels[doc.financialType] || doc.financialType) : "—",
+        bankName: doc.bankName || "—",
+        cardNumber: doc.cardNumber || "—",
+        accountNumber: doc.accountNumber || "—",
+        iban: doc.iban || "—",
+        notes: doc.notes || "—",
+        createdAt: doc.createdAt ? formatDate(doc.createdAt) : "—",
+      })),
+    });
+    setSuccessMsg(`تم تصدير بيانات ${sortedDoctors.length} طبيباً كاملة إلى ملف إكسيل بنجاح`);
+  }
+
   const hasActiveFilters = Boolean(
     searchTerm ||
     selectedCommitteeFilters.length > 0 ||
@@ -527,13 +594,27 @@ export default function SubcommitteeDoctorsPage() {
         title="سجل وتوزيع الأطباء واستشاريي اللجان"
         description="حصر وتوزيع الأطباء والخبراء الاستشاريين على اللجان الفرعية الـ 16 والتخصصات الطبية، مع الإدارة الدقيقة للحسابات البنكية وصرف المستحقات."
         actions={
-          <Link
-            href="/dashboard/subcommittee/doctors/new"
-            className="h-10 px-4 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-xs font-semibold font-heading shadow-xs inline-flex items-center gap-1.5 transition-colors"
-          >
-            <Plus className="w-4 h-4" />
-            <span>إضافة طبيب جديد</span>
-          </Link>
+          <div className="flex items-center gap-2 flex-wrap">
+            {role === "ADMIN" && (
+              <button
+                type="button"
+                onClick={handleExportAllDoctorsExcel}
+                disabled={loading || doctors.length === 0}
+                className="h-10 px-4 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white rounded-lg text-xs font-semibold font-heading shadow-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                title="تصدير بيانات جميع الأطباء كاملة (الأساسية والمالية) إلى ملف إكسيل"
+              >
+                <FileSpreadsheet className="w-4 h-4" />
+                <span>تصدير بيانات الأطباء إكسيل ({doctors.length})</span>
+              </button>
+            )}
+            <Link
+              href="/dashboard/subcommittee/doctors/new"
+              className="h-10 px-4 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-xs font-semibold font-heading shadow-xs inline-flex items-center gap-1.5 transition-colors"
+            >
+              <Plus className="w-4 h-4" />
+              <span>إضافة طبيب جديد</span>
+            </Link>
+          </div>
         }
       />
 
