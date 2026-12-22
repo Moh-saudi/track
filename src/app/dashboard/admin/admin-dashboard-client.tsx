@@ -226,7 +226,7 @@ export function AdminDashboardClient({
             <div className="flex items-center gap-2">
               <Stethoscope className="w-4 h-4 text-teal-700" />
               <span className="text-sm font-bold font-heading text-slate-900">
-                إلزامية اختيار «قرار ونتيجة دراسة اللجنة الفرعية» (الخيارات الخمسة)
+                إلزامية اختيار «قرار ونتيجة دراسة اللجنة الفرعية» (الخيارات الستة)
               </span>
               <span
                 className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${
@@ -240,7 +240,7 @@ export function AdminDashboardClient({
             </div>
             <p className="text-xs text-slate-600">
               {findingRequired
-                ? "الحالة الحالية: يجب على اللجنة الفرعية اختيار أحد الخيارات الخمسة قبل الرفع للجنة العليا."
+                ? "الحالة الحالية: يجب على اللجنة الفرعية اختيار أحد الخيارات الستة قبل الرفع للجنة العليا."
                 : "الحالة الحالية: غير مطلوب خلال فترة التسجيل الأولي — يمكن الرفع مباشرة والاعتماد على رأي اللجنة العليا."}
             </p>
           </div>
@@ -259,7 +259,7 @@ export function AdminDashboardClient({
               ? "جاري الحفظ..."
               : findingRequired
               ? "إيقاف الإلزامية مؤقتاً (اعتماد اللجنة العليا)"
-              : "إعادة تشغيل الإلزامية (الخيارات الخمسة)"}
+              : "إعادة تشغيل الإلزامية (الخيارات الستة)"}
           </button>
         </div>
       )}

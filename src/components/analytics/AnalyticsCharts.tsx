@@ -362,6 +362,16 @@ const FINDING_CHART_STYLES: Record<
     countColor: "text-purple-950",
     pctColor: "text-purple-700",
   },
+  "تعذر إبداء الرأي": {
+    shortLabel: "تعذر إبداء الرأي",
+    barColor: "bg-slate-400",
+    dotColor: "bg-slate-400",
+    cardBg: "bg-slate-50",
+    cardBorder: "border-slate-300",
+    titleColor: "text-slate-800",
+    countColor: "text-slate-950",
+    pctColor: "text-slate-600",
+  },
 };
 
 export function LiabilityDistributionChart({
@@ -385,10 +395,10 @@ export function LiabilityDistributionChart({
         <div>
           <h3 className="text-base font-bold font-heading text-slate-900 flex items-center gap-2">
             <TrendingUp className="w-5 h-5 text-teal-600" />
-            <span>توزيع نتائج دراسة اللجان الفرعية (5 نتائج)</span>
+            <span>توزيع نتائج دراسة اللجان الفرعية (6 نتائج)</span>
           </h3>
           <p className="text-xs text-slate-500 mt-0.5">
-            نسب نتائج الفحص الخمس المعتمدة في تقارير اللجان الفرعية للمسؤولية الطبية
+            نسب نتائج الفحص الست المعتمدة في تقارير اللجان الفرعية للمسؤولية الطبية
           </p>
         </div>
         <span className="text-xs font-mono font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 shrink-0">
@@ -410,7 +420,7 @@ export function LiabilityDistributionChart({
         )}
       </div>
 
-      {/* الكروت الخمسة للنتائج */}
+      {/* الكروت الستة للنتائج */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 pt-1">
         {items.map((item) => (
           <div

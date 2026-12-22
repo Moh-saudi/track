@@ -59,7 +59,7 @@ export function DecisionForm({
       return;
     }
     if (decisionType !== "REFER_BACK" && !selectedFinding) {
-      setError("يرجى اختيار قرار التوصيف الطبي من الخيارات الخمسة المعتمدة");
+      setError("يرجى اختيار قرار التوصيف الطبي من الخيارات الستة المعتمدة");
       return;
     }
     if (decisionType === "REFER_BACK" && !referredSubCommitteeId) {
@@ -172,21 +172,19 @@ export function DecisionForm({
         </div>
       </div>
 
-      {/* الصف الثالث: الخيارات الخمسة للتوصيف الطبي في شبكة ثنائية مضغوطة */}
+      {/* الصف الثالث: الخيارات الستة للتوصيف الطبي في شبكة ثنائية متوازنة (2×3) */}
       {decisionType !== "REFER_BACK" && (
         <div>
           <label className="block text-slate-700 font-bold mb-1.5">
             قرار التوصيف الطبي والمسؤولية المهنية <span className="text-rose-500">*</span>
           </label>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            {SUBCOMMITTEE_FINDINGS.map((finding, idx) => {
+            {SUBCOMMITTEE_FINDINGS.map((finding) => {
               const isSelected = selectedFinding === finding;
               return (
                 <label
                   key={finding}
                   className={`flex items-center gap-2.5 px-3 py-2 rounded-lg border-2 cursor-pointer transition-all ${
-                    idx === SUBCOMMITTEE_FINDINGS.length - 1 ? "sm:col-span-2" : ""
-                  } ${
                     isSelected
                       ? "border-teal-600 bg-teal-50/80 text-teal-950"
                       : "border-slate-200 hover:border-slate-300 bg-white text-slate-800"

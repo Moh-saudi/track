@@ -1,6 +1,6 @@
 // ============================================================================
-// الخيارات المعتمدة حصرياً لدراسة اللجنة الفرعية للمسؤولية الطبية
-// تظهر هذه الاختيارات الخمسة فقط في دراسة اللجنة وتُعرض للجنة العليا
+// الخيارات المعتمدة حصرياً لدراسة اللجنة الفرعية واللجنة العليا للمسؤولية الطبية
+// تظهر هذه الاختيارات الستة في دراسة اللجنة وتُعرض للجنة العليا
 // ============================================================================
 
 export const SUBCOMMITTEE_FINDINGS = [
@@ -9,6 +9,7 @@ export const SUBCOMMITTEE_FINDINGS = [
   "خطأ طبى من الطبيب المشكو في حقه",
   "خطأ طبى جسيم  من الطبيب المشكو في حقه",
   "خطأ طبي علي المنشأة الطبية",
+  "تعذر إبداء الرأي",
 ] as const;
 
 export type SubCommitteeFinding = (typeof SUBCOMMITTEE_FINDINGS)[number];
@@ -69,6 +70,15 @@ export const FINDING_CONFIG: Record<string, FindingConfigItem> = {
     ring: "ring-purple-500/20",
     iconType: "building",
   },
+  "تعذر إبداء الرأي": {
+    label: "تعذر إبداء الرأي",
+    badge: "bg-slate-100 text-slate-800 border-slate-300",
+    color: "text-slate-900",
+    border: "border-slate-400",
+    bg: "bg-slate-100/80",
+    ring: "ring-slate-400/20",
+    iconType: "alert-circle",
+  },
 };
 
 export function getFindingConfig(finding?: string | null): FindingConfigItem {
@@ -97,6 +107,7 @@ export function getFindingConfig(finding?: string | null): FindingConfigItem {
     }
   }
 
+  if (trimmed.includes("تعذر") || trimmed.includes("يتعذر")) return FINDING_CONFIG["تعذر إبداء الرأي"];
   if (trimmed.includes("جسيم")) return FINDING_CONFIG["خطأ طبى جسيم  من الطبيب المشكو في حقه"];
   if (trimmed.includes("المنشأة")) return FINDING_CONFIG["خطأ طبي علي المنشأة الطبية"];
   if (trimmed.includes("مضاعف")) return FINDING_CONFIG["مضاعفه طبية واردة الحدوث ولا يوجد أى خطأ طبى"];
@@ -115,7 +126,7 @@ export function getFindingConfig(finding?: string | null): FindingConfigItem {
 }
 
 /**
- * تصنيف نص نتيجة اللجنة الفرعية إلى أحد الخيارات الخمسة المعتمدة
+ * تصنيف نص نتيجة اللجنة الفرعية إلى أحد الخيارات الستة المعتمدة
  */
 export function classifySubcommitteeFinding(finding?: string | null): SubCommitteeFinding | null {
   if (!finding) return null;
@@ -128,11 +139,12 @@ export function classifySubcommitteeFinding(finding?: string | null): SubCommitt
     }
   }
 
+  if (trimmed.includes("تعذر") || trimmed.includes("يتعذر")) return "تعذر إبداء الرأي";
   if (trimmed.includes("جسيم")) return "خطأ طبى جسيم  من الطبيب المشكو في حقه";
   if (trimmed.includes("المنشأة")) return "خطأ طبي علي المنشأة الطبية";
   if (trimmed.includes("مضاعف")) return "مضاعفه طبية واردة الحدوث ولا يوجد أى خطأ طبى";
   if (trimmed.includes("انتفاء") || trimmed.includes("لا يوجد")) return "لا يوجد خطأ طبي ولا مضاعفة طبية";
-  if (trimmed.includes("استيفاء") || trimmed.includes("نقص") || trimmed.includes("يتعذر")) return null;
+  if (trimmed.includes("استيفاء") || trimmed.includes("نقص")) return null;
   if (trimmed.includes("خطأ")) return "خطأ طبى من الطبيب المشكو في حقه";
 
   return null;
@@ -145,6 +157,7 @@ export function createEmptyFindingsCounts(): Record<SubCommitteeFinding, number>
     "خطأ طبى من الطبيب المشكو في حقه": 0,
     "خطأ طبى جسيم  من الطبيب المشكو في حقه": 0,
     "خطأ طبي علي المنشأة الطبية": 0,
+    "تعذر إبداء الرأي": 0,
   };
 }
 

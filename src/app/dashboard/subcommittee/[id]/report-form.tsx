@@ -69,7 +69,7 @@ export function SubCommitteeReportForm({
       return;
     }
     if (findingRequired && !selectedFinding) {
-      setError("يرجى اختيار نتيجة دراسة اللجنة الفرعية من الخيارات الخمسة المعتمدة.");
+      setError("يرجى اختيار نتيجة دراسة اللجنة الفرعية من الخيارات الستة المعتمدة.");
       return;
     }
 
@@ -128,6 +128,8 @@ export function SubCommitteeReportForm({
         return <AlertTriangle className="w-5 h-5 text-rose-700" />;
       case 4:
         return <Building2 className="w-5 h-5 text-purple-700" />;
+      case 5:
+        return <AlertCircle className="w-5 h-5 text-slate-600" />;
       default:
         return <CheckCircle2 className="w-5 h-5" />;
     }
@@ -197,7 +199,7 @@ export function SubCommitteeReportForm({
         </div>
       </div>
 
-      {/* ─── الاختيارات الخمسة الحصرية لدراسة اللجنة الفرعية ─── */}
+      {/* ─── الاختيارات الستة الحصرية لدراسة اللجنة الفرعية ─── */}
       <div className="space-y-3">
         <div className="border-b border-slate-200 pb-2 flex items-center justify-between gap-2 flex-wrap">
           <div>
@@ -211,12 +213,12 @@ export function SubCommitteeReportForm({
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
               {findingRequired
-                ? "اختر قراراً واحداً فقط من الخيارات الرسمية الخمسة المعتمدة لرفعه للجنة العليا."
+                ? "اختر قراراً واحداً فقط من الخيارات الرسمية الستة المعتمدة لرفعه للجنة العليا."
                 : "تم إيقاف إلزامية هذا الجزء مؤقتاً من الإدارة؛ يمكنك اختيار قرار أو تركه فارغاً والرفع مباشرة لرأي اللجنة العليا."}
             </p>
           </div>
           <span className="text-xs font-bold text-teal-800 bg-teal-50 px-2.5 py-1 rounded-lg border border-teal-200">
-            {findingRequired ? "5 خيارات معتمدة (إلزامي)" : "5 خيارات (اختياري حالياً)"}
+            {findingRequired ? "6 خيارات معتمدة (إلزامي)" : "6 خيارات (اختياري حالياً)"}
           </span>
         </div>
 
