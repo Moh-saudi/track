@@ -46,8 +46,8 @@ export default async function UnifiedReportsPage() {
         include: {
           subCommittee: { select: { id: true, name: true } },
           specialties: { select: { id: true, specialty: { select: { id: true, name: true } } } },
-          prosecutionRel: { select: { id: true, name: true } },
-          partialProsecutionRel: { select: { id: true, name: true } },
+          prosecutionRel: { select: { id: true, name: true, governorate: true } },
+          partialProsecutionRel: { select: { id: true, name: true, governorate: true } },
           actions: {
             orderBy: { createdAt: "desc" },
             select: {
@@ -216,6 +216,7 @@ export default async function UnifiedReportsPage() {
       entityType: c.entityType || null,
       entityName: c.entityName || c.hospitalName || null,
       hospitalName: c.entityName || c.hospitalName || null,
+      governorate: c.governorate || c.prosecutionRel?.governorate || c.partialProsecutionRel?.governorate || null,
       complainantName: c.complainantName || null,
       respondentName: c.respondentName || null,
       prosecution: resolvedProsName,
