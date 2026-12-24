@@ -51,17 +51,31 @@ export default async function UnifiedReportsPage() {
           actions: {
             orderBy: { createdAt: "desc" },
             select: {
+              meetingDate: true,
               reportDate: true,
               receivedDate: true,
               faultDescription: true,
+              reportText: true,
               actionTaken: true,
               createdAt: true,
+            },
+          },
+          reviewers: {
+            where: { status: { not: "RECUSED" } },
+            select: {
+              doctor: { select: { name: true } },
+              user: { select: { fullName: true } },
             },
           },
           supremeDecisions: {
             take: 1,
             orderBy: { createdAt: "desc" },
-            select: { decisionType: true, createdAt: true },
+            select: {
+              meetingDate: true,
+              decisionType: true,
+              decisionDetails: true,
+              createdAt: true,
+            },
           },
         },
       }),
@@ -185,12 +199,21 @@ export default async function UnifiedReportsPage() {
       }
     }
 
-    // استخلاص نتيجة دراسة اللجنة الفرعية (من الخيارات الخمسة المعتمدة)
+    // استخلاص نتيجة دراسة اللجنة الفرعية (من الخيارات الستة المعتمدة)
     const actionWithFinding = (c.actions || []).find(
-      (a: any) => a.faultDescription || a.actionTaken
+      (a: any) => a.faultDescription || a.actionTaken || a.reportText
     );
     const subcommitteeFinding = classifySubcommitteeFinding(
-      actionWithFinding?.faultDescription || actionWithFinding?.actionTaken
+      actionWithFinding?.faultDescription || actionWithFinding?.actionTaken || actionWithFinding?.reportText
+    );
+    const latestAction = (c.actions || [])[0] || null;
+    const latestSupreme = (c.supremeDecisions || [])[0] || null;
+    const reviewerNames: string[] = Array.from(
+      new Set(
+        (c.reviewers || [])
+          .map((rv: any) => (rv.doctor?.name || rv.user?.fullName || "").trim())
+          .filter(Boolean)
+      )
     );
 
     const resolvedProsName =
@@ -232,6 +255,17 @@ export default async function UnifiedReportsPage() {
       expectedDueDate: c.expectedDueDate ? new Date(c.expectedDueDate).toISOString() : null,
       turnaroundDays,
       subcommitteeFinding,
+      reviewers: reviewerNames,
+      subcommitteeMeetingDate: latestAction?.meetingDate
+        ? new Date(latestAction.meetingDate).toISOString()
+        : c.meetingDate
+          ? new Date(c.meetingDate).toISOString()
+          : null,
+      subcommitteeReportDate: latestAction?.reportDate ? new Date(latestAction.reportDate).toISOString() : null,
+      subcommitteeReportText: latestAction?.reportText || latestAction?.actionTaken || latestAction?.faultDescription || null,
+      supremeMeetingDate: latestSupreme?.meetingDate ? new Date(latestSupreme.meetingDate).toISOString() : null,
+      supremeDecisionType: latestSupreme?.decisionType || null,
+      supremeDecisionDetails: latestSupreme?.decisionDetails || null,
     };
   });
 

@@ -43,7 +43,11 @@ import {
 import { UnifiedPrintLayout } from "@/components/reports/UnifiedPrintLayout";
 import { ExecutiveSummaryPrintReport } from "@/components/reports/ExecutiveSummaryPrintReport";
 import { formatDate, formatNumber } from "@/lib/formatters";
-import { createEmptyFindingsCounts, SubCommitteeFinding } from "@/lib/subcommittee-findings";
+import {
+  createEmptyFindingsCounts,
+  SUBCOMMITTEE_FINDINGS,
+  SubCommitteeFinding,
+} from "@/lib/subcommittee-findings";
 
 export interface UnifiedCase {
   id: string;
@@ -70,7 +74,29 @@ export interface UnifiedCase {
   expectedDueDate: string | null;
   turnaroundDays: number;
   subcommitteeFinding?: SubCommitteeFinding | null;
+  reviewers?: string[];
+  subcommitteeMeetingDate?: string | null;
+  subcommitteeReportDate?: string | null;
+  subcommitteeReportText?: string | null;
+  supremeMeetingDate?: string | null;
+  supremeDecisionType?: string | null;
+  supremeDecisionDetails?: string | null;
 }
+
+const SUPREME_DECISION_LABELS: Record<string, string> = {
+  APPROVE: "اعتماد قرار اللجنة الفرعية",
+  REFER: "إحالة لإعادة الدراسة",
+  DIFFERENT: "قرار مختلف",
+};
+
+const SHORT_FINDING_LABELS: Record<SubCommitteeFinding, string> = {
+  "لا يوجد خطأ طبي ولا مضاعفة طبية": "لا يوجد خطأ/مضاعفة",
+  "مضاعفه طبية واردة الحدوث ولا يوجد أى خطأ طبى": "مضاعفة واردة",
+  "خطأ طبى من الطبيب المشكو في حقه": "خطأ طبي (طبيب)",
+  "خطأ طبى جسيم  من الطبيب المشكو في حقه": "خطأ طبي جسيم",
+  "خطأ طبي علي المنشأة الطبية": "خطأ على المنشأة",
+  "تعذر إبداء الرأي": "تعذر إبداء الرأي",
+};
 
 export interface DoctorStat {
   id: string;
@@ -146,6 +172,7 @@ export function UnifiedReportsClient({
   const [selectedType, setSelectedType] = useState<string>("ALL");
   const [selectedSubCommittee, setSelectedSubCommittee] = useState<string>("ALL");
   const [selectedStatus, setSelectedStatus] = useState<string>("ALL");
+  const [decisionGroupBy, setDecisionGroupBy] = useState<"governorate" | "subCommittee" | "entityType">("governorate");
   const [printExecutive, setPrintExecutive] = useState(false);
 
   const handlePrintExecutiveSummary = () => {
@@ -476,40 +503,136 @@ export function UnifiedReportsClient({
     URL.revokeObjectURL(url);
   }
 
+  // ─── مصفوفة القرارات الستة مقسمة حسب المحافظة أو اللجنة الفرعية أو نوع المنشأة ───
+  const dynamicDecisionsMatrix = useMemo(() => {
+    const map: Record<
+      string,
+      {
+        label: string;
+        total: number;
+        counts: Record<SubCommitteeFinding, number>;
+        undecided: number;
+      }
+    > = {};
+
+    filteredCases.forEach((c) => {
+      const label =
+        decisionGroupBy === "governorate"
+          ? (c.governorate || "").trim() || "غير محددة"
+          : decisionGroupBy === "subCommittee"
+            ? c.subCommittee?.name || "بانتظار التوجيه"
+            : (c.entityType || "").trim() || "غير محدد";
+
+      if (!map[label]) {
+        map[label] = {
+          label,
+          total: 0,
+          counts: createEmptyFindingsCounts(),
+          undecided: 0,
+        };
+      }
+      map[label].total++;
+      if (c.subcommitteeFinding && c.subcommitteeFinding in map[label].counts) {
+        map[label].counts[c.subcommitteeFinding]++;
+      } else {
+        map[label].undecided++;
+      }
+    });
+
+    return Object.values(map).sort((a, b) => {
+      if (a.label === "غير محددة" || a.label === "غير محدد" || a.label === "بانتظار التوجيه") return 1;
+      if (b.label === "غير محددة" || b.label === "غير محدد" || b.label === "بانتظار التوجيه") return -1;
+      return b.total - a.total;
+    });
+  }, [filteredCases, decisionGroupBy]);
+
+  function handleExportDecisionsMatrixCSV() {
+    const groupLabel =
+      decisionGroupBy === "governorate"
+        ? "المحافظة"
+        : decisionGroupBy === "subCommittee"
+          ? "اللجنة الفرعية"
+          : "نوع المنشأة";
+    const headers = [
+      groupLabel,
+      "إجمالي السجلات",
+      ...SUBCOMMITTEE_FINDINGS,
+      "غير محدد / قيد الدراسة",
+    ];
+    const rows = dynamicDecisionsMatrix.map((row) => [
+      row.label,
+      row.total,
+      ...SUBCOMMITTEE_FINDINGS.map((f) => row.counts[f] || 0),
+      row.undecided,
+    ]);
+    const csvCell = (val: unknown) => `"${String(val ?? "").replace(/"/g, '""')}"`;
+    const csvContent = "\uFEFF" + [headers.map(csvCell).join(","), ...rows.map((e) => e.map(csvCell).join(","))].join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.setAttribute("href", url);
+    link.setAttribute("download", `تقرير_القرارات_الستة_حسب_${groupLabel.replace(/\s+/g, "_")}_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  }
+
   // تصدير CSV
   function handleExportCSV() {
     const headers = [
       "رقم السجل الداخلي",
+      "تاريخ الوارد",
       "سنة السجل",
       "رقم القضية / المحضر",
       "النوع",
       "الحالة",
       "المحافظة",
+      "النيابة",
       "الشاكي",
       "المشكو في حقه",
       "نوع الجهة",
       "اسم الجهة / المنشأة",
-      "النيابة",
+      "التخصصات",
       "اللجنة الفرعية",
+      "تاريخ انعقاد الفرعية",
+      "تاريخ تقرير الفرعية",
+      "أطباء اللجنة الفرعية",
+      "قرار اللجنة الفرعية (من الـ 6)",
+      "نص تقرير اللجنة الفرعية",
+      "نوع قرار اللجنة العليا",
+      "تاريخ اعتماد اللجنة العليا",
+      "تفاصيل القرار النهائي للجنة العليا",
       "تاريخ القيد",
     ];
     const rows = filteredCases.map((c) => [
       c.caseNumber,
+      c.incomingDate ? formatDate(c.incomingDate) : "—",
       c.caseYear,
       c.prosecutionCaseNumber || "—",
       c.registrationType === "COMPLAINT" ? "شكوى" : c.registrationType === "CASE" ? "قضية" : "محضر",
       STATUS_CONFIG[c.status]?.label || c.status,
       c.governorate || "غير محددة",
+      c.prosecution || (c.registrationType === "COMPLAINT" ? "شكوى مباشرة (بدون نيابة)" : "—"),
       c.complainantName || "—",
       c.respondentName || "—",
       c.entityType || "—",
       c.entityName || c.hospitalName || "—",
-      c.prosecution || (c.registrationType === "COMPLAINT" ? "شكوى مباشرة (بدون نيابة)" : "—"),
+      (c.specialties || []).map((s) => s.name).join(" / ") || "—",
       c.subCommittee?.name || "—",
+      c.subcommitteeMeetingDate ? formatDate(c.subcommitteeMeetingDate) : "—",
+      c.subcommitteeReportDate ? formatDate(c.subcommitteeReportDate) : "—",
+      (c.reviewers || []).join(" | ") || "—",
+      c.subcommitteeFinding || "—",
+      (c.subcommitteeReportText || "—").replace(/\r?\n/g, " "),
+      c.supremeDecisionType ? SUPREME_DECISION_LABELS[c.supremeDecisionType] || c.supremeDecisionType : "—",
+      c.supremeMeetingDate ? formatDate(c.supremeMeetingDate) : "—",
+      (c.supremeDecisionDetails || "—").replace(/\r?\n/g, " "),
       formatDate(c.createdAt),
     ]);
 
-    const csvContent = "\uFEFF" + [headers.join(","), ...rows.map((e) => e.map(val => `"${val}"`).join(","))].join("\n");
+    const csvCell = (val: unknown) => `"${String(val ?? "").replace(/"/g, '""')}"`;
+    const csvContent = "\uFEFF" + [headers.map(csvCell).join(","), ...rows.map((e) => e.map(csvCell).join(","))].join("\n");
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -1220,6 +1343,123 @@ export function UnifiedReportsClient({
           </div>
         </div>
 
+        {/* ─── تقرير القرارات الـ 6 مقسمًا حسب المحافظة / اللجنة الفرعية / نوع المنشأة ─── */}
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+          <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="text-base font-bold font-heading text-slate-900">
+                تقرير القرارات الستة الرسمية (مقسّم)
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                توزيع قرارات اللجنة الفرعية/العليا الستة المعتمدة حسب المحافظة أو اللجنة الفرعية أو نوع المنشأة
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setDecisionGroupBy("governorate")}
+                  className={`px-2.5 py-1 rounded-md font-bold transition-colors cursor-pointer ${
+                    decisionGroupBy === "governorate"
+                      ? "bg-white text-teal-800 shadow-xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  حسب المحافظة
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDecisionGroupBy("subCommittee")}
+                  className={`px-2.5 py-1 rounded-md font-bold transition-colors cursor-pointer ${
+                    decisionGroupBy === "subCommittee"
+                      ? "bg-white text-teal-800 shadow-xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  حسب اللجنة الفرعية
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDecisionGroupBy("entityType")}
+                  className={`px-2.5 py-1 rounded-md font-bold transition-colors cursor-pointer ${
+                    decisionGroupBy === "entityType"
+                      ? "bg-white text-teal-800 shadow-xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  حسب نوع المنشأة
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={handleExportDecisionsMatrixCSV}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-100 text-xs font-bold transition-colors cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                تصدير القرارات الـ 6 (Excel/CSV)
+              </button>
+            </div>
+          </div>
+          <div className="overflow-x-auto max-h-[420px] overflow-y-auto">
+            <table className="w-full text-xs text-right">
+              <thead className="bg-slate-50 text-slate-600 font-heading font-bold border-b border-slate-200 text-[11px] sticky top-0 z-10">
+                <tr>
+                  <th className="p-3 whitespace-nowrap">
+                    {decisionGroupBy === "governorate"
+                      ? "المحافظة"
+                      : decisionGroupBy === "subCommittee"
+                        ? "اللجنة الفرعية"
+                        : "نوع المنشأة"}
+                  </th>
+                  <th className="p-3 text-center whitespace-nowrap">الإجمالي</th>
+                  {SUBCOMMITTEE_FINDINGS.map((f) => (
+                    <th key={f} className="p-3 text-center whitespace-nowrap" title={f}>
+                      {SHORT_FINDING_LABELS[f]}
+                    </th>
+                  ))}
+                  <th className="p-3 text-center whitespace-nowrap">قيد الدراسة</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-slate-800">
+                {dynamicDecisionsMatrix.map((row) => (
+                  <tr key={row.label} className="hover:bg-slate-50/80 transition-colors">
+                    <td className="p-3 font-bold text-slate-900 whitespace-nowrap max-w-[200px] truncate" title={row.label}>
+                      {row.label}
+                    </td>
+                    <td className="p-3 text-center font-mono font-bold text-slate-900">{formatNumber(row.total)}</td>
+                    {SUBCOMMITTEE_FINDINGS.map((f) => {
+                      const val = row.counts[f] || 0;
+                      return (
+                        <td
+                          key={f}
+                          className={`p-3 text-center font-mono ${val > 0 ? "font-bold text-teal-800" : "text-slate-300"}`}
+                        >
+                          {formatNumber(val)}
+                        </td>
+                      );
+                    })}
+                    <td className="p-3 text-center font-mono text-slate-500">{formatNumber(row.undecided)}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot className="bg-slate-100 font-bold text-slate-900 border-t-2 border-slate-300 sticky bottom-0">
+                <tr>
+                  <td className="p-3">الإجمالي الكلي</td>
+                  <td className="p-3 text-center font-mono">{formatNumber(filteredCases.length)}</td>
+                  {SUBCOMMITTEE_FINDINGS.map((f) => (
+                    <td key={f} className="p-3 text-center font-mono text-teal-900">
+                      {formatNumber(dynamicDecisionsMatrix.reduce((s, r) => s + (r.counts[f] || 0), 0))}
+                    </td>
+                  ))}
+                  <td className="p-3 text-center font-mono text-slate-600">
+                    {formatNumber(dynamicDecisionsMatrix.reduce((s, r) => s + r.undecided, 0))}
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+
         {/* ─── جدول استعراض السجلات المطابقة ─── */}
         <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
           <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between gap-3">
@@ -1246,10 +1486,14 @@ export function UnifiedReportsClient({
                     <th className="p-3.5 whitespace-nowrap">رقم وقيد القضية / المحضر</th>
                     <th className="p-3.5 whitespace-nowrap">النوع</th>
                     <th className="p-3.5 whitespace-nowrap">المرحلة الإجرائية</th>
+                    <th className="p-3.5 whitespace-nowrap">المحافظة</th>
                     <th className="p-3.5 whitespace-nowrap">الشاكي</th>
                     <th className="p-3.5 whitespace-nowrap">المشكو في حقه</th>
                     <th className="p-3.5 whitespace-nowrap">الجهة / المنشأة</th>
                     <th className="p-3.5 whitespace-nowrap">اللجنة الفرعية</th>
+                    <th className="p-3.5 whitespace-nowrap">أطباء الفحص</th>
+                    <th className="p-3.5 whitespace-nowrap">نتيجة الفرعية</th>
+                    <th className="p-3.5 whitespace-nowrap">القرار النهائي للجنة العليا</th>
                     <th className="p-3.5 whitespace-nowrap">تاريخ القيد</th>
                     <th className="p-3.5 text-center whitespace-nowrap">الملف</th>
                   </tr>
@@ -1302,6 +1546,10 @@ export function UnifiedReportsClient({
                           </span>
                         </td>
 
+                        <td className="p-3.5 text-xs text-slate-700 whitespace-nowrap">
+                          {c.governorate || "—"}
+                        </td>
+
                         <td className="p-3.5 font-medium text-slate-800 max-w-[150px] truncate" title={c.complainantName || ""}>
                           {c.complainantName || "—"}
                         </td>
@@ -1325,8 +1573,49 @@ export function UnifiedReportsClient({
                           )}
                         </td>
 
-                        <td className="p-3.5 text-slate-700 max-w-[140px] truncate" title={c.subCommittee?.name || ""}>
-                          {c.subCommittee?.name || "بانتظار التوجيه"}
+                        <td className="p-3.5 text-slate-700 max-w-[160px]" title={c.subCommittee?.name || ""}>
+                          <span className="block truncate font-medium">{c.subCommittee?.name || "بانتظار التوجيه"}</span>
+                          {c.subcommitteeMeetingDate && (
+                            <span className="text-[10px] text-slate-500 font-mono block">
+                              جلسة: {formatDate(c.subcommitteeMeetingDate)}
+                            </span>
+                          )}
+                        </td>
+
+                        <td className="p-3.5 text-[11px] text-slate-700 max-w-[170px] truncate" title={(c.reviewers || []).join(" | ")}>
+                          {c.reviewers && c.reviewers.length > 0 ? c.reviewers.join("، ") : "—"}
+                        </td>
+
+                        <td className="p-3.5 text-[11px] max-w-[180px]" title={c.subcommitteeReportText || c.subcommitteeFinding || ""}>
+                          {c.subcommitteeFinding ? (
+                            <span className="inline-block px-2 py-0.5 rounded bg-teal-50 text-teal-900 border border-teal-200 font-semibold leading-snug">
+                              {SHORT_FINDING_LABELS[c.subcommitteeFinding] || c.subcommitteeFinding}
+                            </span>
+                          ) : (
+                            <span className="text-slate-400">—</span>
+                          )}
+                        </td>
+
+                        <td className="p-3.5 text-[11px] max-w-[200px]" title={c.supremeDecisionDetails || ""}>
+                          {c.supremeDecisionType || c.supremeMeetingDate ? (
+                            <div className="space-y-0.5">
+                              <span className="font-bold text-emerald-800 block truncate">
+                                {c.supremeDecisionType ? SUPREME_DECISION_LABELS[c.supremeDecisionType] || c.supremeDecisionType : "قرار نهائي"}
+                              </span>
+                              {c.supremeMeetingDate && (
+                                <span className="text-[10px] text-slate-500 font-mono block">
+                                  اعتماد: {formatDate(c.supremeMeetingDate)}
+                                </span>
+                              )}
+                              {c.supremeDecisionDetails && (
+                                <span className="text-[10px] text-slate-600 block truncate">
+                                  {c.supremeDecisionDetails}
+                                </span>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-slate-400">—</span>
+                          )}
                         </td>
 
                         <td className="p-3.5 font-mono text-slate-500 whitespace-nowrap">
