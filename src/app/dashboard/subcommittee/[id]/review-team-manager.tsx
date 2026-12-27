@@ -59,7 +59,9 @@ export function ReviewTeamManager({
   const [availableDoctors, setAvailableDoctors] = useState<DoctorOption[]>([]);
   const [selectedDoctorIds, setSelectedDoctorIds] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
-  const [scopeFilter, setScopeFilter] = useState<"all" | "members" | "external">("all");
+  const [scopeFilter, setScopeFilter] = useState<"all" | "members" | "external">(
+    caseSubCommitteeId ? "members" : "all"
+  );
   const [roleInTeam, setRoleInTeam] = useState<"HEAD_EXAMINER" | "EXAMINER">("EXAMINER");
 
   const [recusalReason, setRecusalReason] = useState("");
@@ -110,6 +112,15 @@ export function ReviewTeamManager({
 
   const isExternalDoctor = (doc: { subCommitteeId?: string | null }) =>
     Boolean(caseSubCommitteeId && doc.subCommitteeId !== caseSubCommitteeId);
+
+  const memberCount = useMemo(
+    () => availableDoctors.filter((doc) => !isExternalDoctor(doc)).length,
+    [availableDoctors, caseSubCommitteeId]
+  );
+  const externalCount = useMemo(
+    () => availableDoctors.filter((doc) => isExternalDoctor(doc)).length,
+    [availableDoctors, caseSubCommitteeId]
+  );
 
   const filteredDoctors = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -306,21 +317,12 @@ export function ReviewTeamManager({
               <div className="flex items-center gap-1 bg-white p-1 rounded-lg border border-slate-200 shrink-0 text-[11px]">
                 <button
                   type="button"
-                  onClick={() => setScopeFilter("all")}
-                  className={`px-2.5 py-1 rounded-md font-bold transition-colors ${
-                    scopeFilter === "all" ? "bg-teal-700 text-white" : "text-slate-600 hover:bg-slate-100"
-                  }`}
-                >
-                  الكل ({availableDoctors.length})
-                </button>
-                <button
-                  type="button"
                   onClick={() => setScopeFilter("members")}
                   className={`px-2.5 py-1 rounded-md font-bold transition-colors ${
                     scopeFilter === "members" ? "bg-teal-700 text-white" : "text-slate-600 hover:bg-slate-100"
                   }`}
                 >
-                  أعضاء اللجنة
+                  أعضاء اللجنة ({memberCount})
                 </button>
                 <button
                   type="button"
@@ -329,7 +331,16 @@ export function ReviewTeamManager({
                     scopeFilter === "external" ? "bg-amber-600 text-white" : "text-slate-600 hover:bg-slate-100"
                   }`}
                 >
-                  أطباء خارجيون
+                  أطباء خارجيون ({externalCount})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setScopeFilter("all")}
+                  className={`px-2.5 py-1 rounded-md font-bold transition-colors ${
+                    scopeFilter === "all" ? "bg-slate-800 text-white" : "text-slate-600 hover:bg-slate-100"
+                  }`}
+                >
+                  الكل ({availableDoctors.length})
                 </button>
               </div>
             )}
