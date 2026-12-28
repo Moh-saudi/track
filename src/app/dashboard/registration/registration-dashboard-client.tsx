@@ -36,7 +36,9 @@ export interface Props {
   totalSystemCasesCount: number;
   myTotalCasesCount: number;
   myTodayCount: number;
+  myYesterdayCount: number;
   todaySystemCount: number;
+  yesterdaySystemCount: number;
   myPendingRoutingCount: number;
   myComplaintsCount: number;
   myProsecutionCasesCount: number;
@@ -56,7 +58,9 @@ export function RegistrationDashboardClient({
   totalSystemCasesCount,
   myTotalCasesCount,
   myTodayCount,
+  myYesterdayCount,
   todaySystemCount,
+  yesterdaySystemCount,
   myPendingRoutingCount,
   myComplaintsCount,
   myProsecutionCasesCount,
@@ -149,13 +153,13 @@ export function RegistrationDashboardClient({
               description="إجمالي السجلات المقيدة بواسطة حسابك"
             />
 
-            {/* كارت 2: تسجيلات حسابه اليوم */}
+            {/* كارت 2: تسجيلات حسابه اليوم والأمس */}
             <StatCard
-              title="تسجيلاتي المقيدة اليوم"
+              title="تسجيلاتي اليوم"
               value={formatNumber(myTodayCount)}
               icon={<Clock className="w-6 h-6" />}
               variant={myTodayCount > 0 ? "teal" : "slate"}
-              description="سجلات تم قيدها بنجاح اليوم"
+              description={`أمس: ${formatNumber(myYesterdayCount)} • الإجمالي بالمنظومة اليوم: ${formatNumber(todaySystemCount)} (أمس: ${formatNumber(yesterdaySystemCount)})`}
             />
 
             {/* كارت 3: الشكاوى المقيدة */}

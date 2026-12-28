@@ -24,9 +24,11 @@ export default async function RegistrationDashboard() {
     const userRole = (session?.user as any)?.role;
     const canSeeAll = ["ADMIN", "FOLLOW_UP_OFFICER", "SUPREME_SUPERVISOR", "REGISTRATION_CLERK"].includes(userRole);
 
-    // حساب بداية اليوم للتسجيلات
+    // حساب بداية اليوم وبداية الأمس للتسجيلات
     const todayStart = new Date();
     todayStart.setHours(0, 0, 0, 0);
+    const yesterdayStart = new Date(todayStart);
+    yesterdayStart.setDate(yesterdayStart.getDate() - 1);
 
     let cases: any[] = [];
     try {
@@ -73,18 +75,30 @@ export default async function RegistrationDashboard() {
 
     const totalSystemCasesCount = cases.length;
     const todaySystemCount = cases.filter((c: any) => c.createdAt && new Date(c.createdAt) >= todayStart).length;
+    const yesterdaySystemCount = cases.filter((c: any) => {
+      if (!c.createdAt) return false;
+      const d = new Date(c.createdAt);
+      return d >= yesterdayStart && d < todayStart;
+    }).length;
 
-    // حساب إحصائيات الموظف محلياً في الذاكرة (0ms وبدون ضرب قاعدة البيانات 6 مرات)
-    const myTotalCasesCount = (cases || []).length;
+    // حساب إحصائيات الموظف الشخصية فقط (createdById === currentUserId)
+    const myCases = (cases || []).filter((c: any) => c.createdById === currentUserId);
+    const myTotalCasesCount = myCases.length;
     let myTodayCount = 0;
+    let myYesterdayCount = 0;
     let myPendingRoutingCount = 0;
     let myComplaintsCount = 0;
     let myProsecutionCasesCount = 0;
     let myReportsCount = 0;
 
-    for (const c of cases || []) {
-      if (c.createdAt && new Date(c.createdAt) >= todayStart) {
-        myTodayCount++;
+    for (const c of myCases) {
+      if (c.createdAt) {
+        const d = new Date(c.createdAt);
+        if (d >= todayStart) {
+          myTodayCount++;
+        } else if (d >= yesterdayStart && d < todayStart) {
+          myYesterdayCount++;
+        }
       }
       if (c.status === "REGISTERED") {
         myPendingRoutingCount++;
@@ -152,7 +166,9 @@ export default async function RegistrationDashboard() {
         totalSystemCasesCount={totalSystemCasesCount}
         myTotalCasesCount={myTotalCasesCount}
         myTodayCount={myTodayCount}
+        myYesterdayCount={myYesterdayCount}
         todaySystemCount={todaySystemCount}
+        yesterdaySystemCount={yesterdaySystemCount}
         myPendingRoutingCount={myPendingRoutingCount}
         myComplaintsCount={myComplaintsCount}
         myProsecutionCasesCount={myProsecutionCasesCount}

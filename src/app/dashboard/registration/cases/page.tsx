@@ -25,11 +25,14 @@ export default async function RegistrationCasesPage() {
 
   const todayStart = new Date();
   todayStart.setHours(0, 0, 0, 0);
+  const yesterdayStart = new Date(todayStart);
+  yesterdayStart.setDate(yesterdayStart.getDate() - 1);
 
   const [
     cases,
     totalSystemCasesCount,
     todaySystemCount,
+    yesterdaySystemCount,
     subCommittees,
   ] = await Promise.all([
     (async () => {
@@ -71,6 +74,9 @@ export default async function RegistrationCasesPage() {
       try { return await prisma.case.count({ where: { createdAt: { gte: todayStart } } }); } catch { return 0; }
     })(),
     (async () => {
+      try { return await prisma.case.count({ where: { createdAt: { gte: yesterdayStart, lt: todayStart } } }); } catch { return 0; }
+    })(),
+    (async () => {
       try {
         return await prisma.subCommittee.findMany({
           where: { active: true },
@@ -83,17 +89,24 @@ export default async function RegistrationCasesPage() {
     })(),
   ]);
 
-  // حساب إحصائيات الموظف محلياً في الذاكرة (0ms وبدون ضرب قاعدة البيانات 6 مرات)
-  const myTotalCasesCount = (cases || []).length;
+  // حساب إحصائيات الموظف الشخصية فقط (createdById === currentUserId)
+  const myCases = (cases || []).filter((c: any) => c.createdById === currentUserId);
+  const myTotalCasesCount = myCases.length;
   let myTodayCount = 0;
+  let myYesterdayCount = 0;
   let myPendingRoutingCount = 0;
   let myComplaintsCount = 0;
   let myProsecutionCasesCount = 0;
   let myReportsCount = 0;
 
-  for (const c of cases || []) {
-    if (c.createdAt && new Date(c.createdAt) >= todayStart) {
-      myTodayCount++;
+  for (const c of myCases) {
+    if (c.createdAt) {
+      const d = new Date(c.createdAt);
+      if (d >= todayStart) {
+        myTodayCount++;
+      } else if (d >= yesterdayStart && d < todayStart) {
+        myYesterdayCount++;
+      }
     }
     if (c.status === "REGISTERED") {
       myPendingRoutingCount++;
@@ -150,7 +163,9 @@ export default async function RegistrationCasesPage() {
       totalSystemCasesCount={totalSystemCasesCount}
       myTotalCasesCount={myTotalCasesCount}
       myTodayCount={myTodayCount}
+      myYesterdayCount={myYesterdayCount}
       todaySystemCount={todaySystemCount}
+      yesterdaySystemCount={yesterdaySystemCount}
       myPendingRoutingCount={myPendingRoutingCount}
       myComplaintsCount={myComplaintsCount}
       myProsecutionCasesCount={myProsecutionCasesCount}
