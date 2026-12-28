@@ -24,6 +24,7 @@ const SESSION_MAX_AGE_SECONDS = Math.max(
   15 * 60,
   Number(process.env.SESSION_MAX_AGE_SECONDS || 8 * 60 * 60)
 );
+const REMEMBER_ME_MAX_AGE_SECONDS = 30 * 24 * 60 * 60; // 30 يوماً عند تفعيل "تذكرني"
 
 export const authOptions: NextAuthOptions = {
   // @ts-ignore NextAuth v4 trusts Cloudflare edge reverse proxy host header
@@ -31,10 +32,10 @@ export const authOptions: NextAuthOptions = {
   secret: process.env.NEXTAUTH_SECRET,
   session: {
     strategy: "jwt",
-    maxAge: SESSION_MAX_AGE_SECONDS,
+    maxAge: REMEMBER_ME_MAX_AGE_SECONDS,
   },
   jwt: {
-    maxAge: SESSION_MAX_AGE_SECONDS,
+    maxAge: REMEMBER_ME_MAX_AGE_SECONDS,
   },
   pages: { signIn: "/login" },
   providers: [
@@ -43,6 +44,7 @@ export const authOptions: NextAuthOptions = {
       credentials: {
         email: { label: "البريد الإلكتروني", type: "email" },
         password: { label: "كلمة المرور", type: "password" },
+        rememberMe: { label: "تذكرني", type: "text" },
       },
       async authorize(credentials) {
         if (!credentials?.email || !credentials?.password) return null;
@@ -127,6 +129,7 @@ export const authOptions: NextAuthOptions = {
           subCommitteeDeactivationMode: user.subCommittee?.deactivationMode || null,
           subCommitteeDeactivationReason: user.subCommittee?.deactivationReason || null,
           specialtyId: user.specialtyId,
+          rememberMe: credentials.rememberMe === "1" || credentials.rememberMe === "true",
         };
       },
     }),
@@ -136,6 +139,7 @@ export const authOptions: NextAuthOptions = {
       const now = Date.now();
 
       if (user) {
+        const isRemembered = Boolean((user as any).rememberMe);
         token.role = (user as any).role;
         token.subCommitteeId = (user as any).subCommitteeId;
         token.subCommitteeName = (user as any).subCommitteeName;
@@ -146,8 +150,18 @@ export const authOptions: NextAuthOptions = {
         token.employer = (user as any).employer;
         token.specialtyId = (user as any).specialtyId;
         token.sessionVersion = (user as any).sessionVersion ?? 1;
+        token.rememberMe = isRemembered;
+        token.sessionExpiresAt =
+          now + (isRemembered ? REMEMBER_ME_MAX_AGE_SECONDS : SESSION_MAX_AGE_SECONDS) * 1000;
         token.authInvalid = false;
         token.lastCheckedAt = now;
+        return token;
+      }
+
+      // إنهاء الجلسة فور انتهاء المدة المحددة (8 ساعات بدون "تذكرني" أو 30 يوماً معه)
+      const expiresAt = Number((token as any).sessionExpiresAt || 0);
+      if (expiresAt > 0 && now > expiresAt) {
+        token.authInvalid = true;
         return token;
       }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import {
@@ -25,6 +25,19 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [showSupportModal, setShowSupportModal] = useState(false);
 
+  // استرجاع البريد الإلكتروني المحفوظ عند تفعيل "تذكرني على هذا الجهاز"
+  useEffect(() => {
+    try {
+      const savedEmail = localStorage.getItem("track_remember_email");
+      if (savedEmail) {
+        setEmail(savedEmail);
+        setRememberMe(true);
+      }
+    } catch {
+      // تجاهل أخطاء التخزين المحلي في الوضع الخاص
+    }
+  }, []);
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (isLoading) return;
@@ -36,11 +49,13 @@ export default function LoginPage() {
         setTimeout(() => reject(new Error("TIMEOUT")), 15000)
       );
 
+      const normalizedEmail = email.trim().toLowerCase();
       const res: any = await Promise.race([
         signIn("credentials", {
           redirect: false,
-          email: email.trim().toLowerCase(),
+          email: normalizedEmail,
           password,
+          rememberMe: rememberMe ? "1" : "0",
         }),
         timeoutPromise,
       ]);
@@ -62,6 +77,15 @@ export default function LoginPage() {
       }
 
       if (res?.ok) {
+        try {
+          if (rememberMe) {
+            localStorage.setItem("track_remember_email", normalizedEmail);
+          } else {
+            localStorage.removeItem("track_remember_email");
+          }
+        } catch {
+          // تجاهل أخطاء التخزين المحلي
+        }
         const dest = res?.url && !res.url.includes("/login") ? res.url : "/dashboard";
         window.location.href = dest;
       } else {
@@ -152,6 +176,8 @@ export default function LoginPage() {
                 <div className="relative">
                   <input
                     type="email"
+                    name="email"
+                    autoComplete="username"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
@@ -167,6 +193,8 @@ export default function LoginPage() {
                 <div className="relative">
                   <input
                     type={showPassword ? "text" : "password"}
+                    name="password"
+                    autoComplete="current-password"
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
