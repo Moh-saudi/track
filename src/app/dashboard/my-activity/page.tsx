@@ -127,7 +127,7 @@ export default async function MyActivityPage() {
       where: isSupervisor
         ? { action: { in: ["ROUTE_TO_SUBCOMMITTEE", "ASSIGN_EXAMINER", "UPDATE", "CREATE"] } }
         : { userId: currentUserId, action: { in: ["ROUTE_TO_SUBCOMMITTEE", "ASSIGN_EXAMINER", "UPDATE", "CREATE"] } },
-      select: { userId: true, action: true, entityType: true, createdAt: true },
+      select: { userId: true, action: true, entityType: true, entityId: true, afterData: true, createdAt: true },
     }),
   ]);
 
@@ -169,10 +169,33 @@ export default async function MyActivityPage() {
   for (const d of decisions) {
     if (d.decidedById) addDate(ensureUser(d.decidedById).supremeDecisions, d.createdAt, todayStart, yesterdayStart, weekStart, monthStart);
   }
+  // منع تضخيم عدّاد ASSIGN_EXAMINER عند تعيين أكثر من طبيب لنفس القضية
+  const seenAssignCase = new Set<string>();
+  const seenAssignCaseByDay = new Set<string>();
+
   for (const l of logs) {
     if (!l.userId) continue;
     const bucket = ensureUser(l.userId);
-    if (l.action === "ROUTE_TO_SUBCOMMITTEE" || l.action === "ASSIGN_EXAMINER") {
+    if (l.action === "ASSIGN_EXAMINER") {
+      const caseId = (l.afterData as any)?.caseId || l.entityId;
+      const d = l.createdAt ? new Date(l.createdAt) : null;
+      const totalKey = `${l.userId}:${caseId}`;
+      if (!seenAssignCase.has(totalKey)) {
+        seenAssignCase.add(totalKey);
+        bucket.routings.total++;
+      }
+      if (d && !isNaN(d.getTime())) {
+        const dayKey = `${l.userId}:${caseId}:${d.toISOString().slice(0, 10)}`;
+        if (!seenAssignCaseByDay.has(dayKey)) {
+          seenAssignCaseByDay.add(dayKey);
+          const b = bucketDate(d, todayStart, yesterdayStart, weekStart, monthStart);
+          if (b.today) bucket.routings.today++;
+          if (b.yesterday) bucket.routings.yesterday++;
+          if (b.week) bucket.routings.week++;
+          if (b.month) bucket.routings.month++;
+        }
+      }
+    } else if (l.action === "ROUTE_TO_SUBCOMMITTEE") {
       addDate(bucket.routings, l.createdAt, todayStart, yesterdayStart, weekStart, monthStart);
     } else if (l.entityType === "Payment") {
       addDate(bucket.financeActions, l.createdAt, todayStart, yesterdayStart, weekStart, monthStart);

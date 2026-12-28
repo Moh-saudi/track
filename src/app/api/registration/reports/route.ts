@@ -423,6 +423,8 @@ export async function GET(req: NextRequest) {
           userId: true,
           action: true,
           entityType: true,
+          entityId: true,
+          afterData: true,
           createdAt: true,
         },
         take: 20000,
@@ -531,10 +533,25 @@ export async function GET(req: NextRequest) {
       }
     }
 
+    // منع تضخيم عدّاد ASSIGN_EXAMINER (تعيين 3 أطباء لنفس القضية يُحسب قضية واحدة وليس 3)
+    const seenAssignCase = new Set<string>();
+    const seenAssignCaseToday = new Set<string>();
+
     for (const log of rawAuditLogs || []) {
       if (!log.userId || !inSelectedPeriod(log.createdAt)) continue;
       const isToday = log.createdAt && new Date(log.createdAt) >= todayStart;
-      if (log.action === "ROUTE_TO_SUBCOMMITTEE" || log.action === "ASSIGN_EXAMINER") {
+      if (log.action === "ASSIGN_EXAMINER") {
+        const caseId = (log.afterData as any)?.caseId || log.entityId;
+        const key = `${log.userId}:${caseId}`;
+        if (!seenAssignCase.has(key)) {
+          seenAssignCase.add(key);
+          userRoutingMap.set(log.userId, (userRoutingMap.get(log.userId) || 0) + 1);
+        }
+        if (isToday && !seenAssignCaseToday.has(key)) {
+          seenAssignCaseToday.add(key);
+          userTodayAllMap.set(log.userId, (userTodayAllMap.get(log.userId) || 0) + 1);
+        }
+      } else if (log.action === "ROUTE_TO_SUBCOMMITTEE") {
         userRoutingMap.set(log.userId, (userRoutingMap.get(log.userId) || 0) + 1);
         if (isToday) userTodayAllMap.set(log.userId, (userTodayAllMap.get(log.userId) || 0) + 1);
       } else if (log.action === "UPDATE" || log.entityType === "Payment") {
