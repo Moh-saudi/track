@@ -19,6 +19,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { formatNumber } from "@/lib/formatters";
 import { StatCard } from "@/components/ui/StatCard";
+import { MyActivityExportControls } from "./export-controls";
 
 export const revalidate = 0;
 
@@ -331,6 +332,12 @@ export default async function MyActivityPage() {
           </Link>
         )}
       </div>
+
+      {/* أدوات التصدير والاستخراج حسب الدور والفترة الزمنية */}
+      <MyActivityExportControls
+        isSupervisor={isSupervisor}
+        users={users.map((u) => ({ id: u.id, fullName: u.fullName, role: u.role }))}
+      />
 
       {/* بطاقات إنجاز المستخدم الحالي حسب دوره */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
