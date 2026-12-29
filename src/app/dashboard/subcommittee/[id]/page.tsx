@@ -459,7 +459,7 @@ export default async function SubCommitteeCaseDetail({ params }: { params: Promi
                   disabled
                   className="btn-secondary text-xs px-5 py-2.5 inline-flex items-center gap-2 shrink-0 opacity-60 cursor-not-allowed"
                 >
-                  <span>بانتظار جدولة الجلسة</span>
+                  <span>بانتظار حفظ تاريخ انعقاد الجلسة أعلاه</span>
                 </button>
               )}
             </div>

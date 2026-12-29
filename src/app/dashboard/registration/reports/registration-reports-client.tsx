@@ -87,6 +87,7 @@ interface CaseItem {
   updatedAt?: string;
   createdBy: { id: string; fullName: string; email: string; role: string };
   subCommittee: { id: string; name: string } | null;
+  reviewers?: Array<{ doctor?: { name: string } | null; user?: { fullName: string } | null }>;
 }
 
 interface GovernorateStat {
@@ -1215,9 +1216,11 @@ export default function RegistrationReportsPage() {
         { header: "المحافظة", key: "governorate", width: 100, align: "center" },
         { header: "النيابة المختصة", key: "prosecution", width: 140, align: "right" },
         { header: "الفرع / المنشأة المشكو في حقها", key: "hospitalName", width: 160, align: "right" },
+        { header: "نوع المنشأة", key: "entityType", width: 100, align: "center" },
         { header: "اسم الشاكي", key: "complainantName", width: 130, align: "right" },
         { header: "اسم المشكو في حقه", key: "respondentName", width: 130, align: "right" },
         { header: "اللجنة الفرعية", key: "subCommittee", width: 120, align: "center" },
+        { header: "أطباء اللجنة الفرعية", key: "doctors", width: 200, align: "right" },
         { header: "المرحلة الحالية", key: "statusLabel", width: 140, align: "center" },
         { header: "الموظف المسجل", key: "createdByName", width: 120, align: "center" },
         { header: "تاريخ التسجيل بالمنظومة", key: "createdAtFormatted", width: 110, align: "center" },
@@ -1243,9 +1246,18 @@ export default function RegistrationReportsPage() {
           prosecution: c.prosecutionRel?.name || c.prosecution || (c.registrationType === "COMPLAINT" ? "شكوى مباشرة" : "—"),
           partialProsecution: c.partialProsecutionRel?.name || c.partialProsecution || "—",
           hospitalName: c.hospitalName || c.entityName || "—",
+          entityType: c.entityType || "—",
           complainantName: c.complainantName || "—",
           respondentName: c.respondentName || "—",
           subCommittee: c.subCommittee?.name || "لم تحدد بعد",
+          doctors:
+            Array.from(
+              new Set(
+                (c.reviewers || [])
+                  .map((rv) => (rv.doctor?.name || rv.user?.fullName || "").trim())
+                  .filter(Boolean)
+              )
+            ).join(" | ") || "—",
           statusLabel: STATUS_LABELS[c.status]?.label || c.status,
           createdByName: c.createdBy?.fullName || "—",
           createdAtFormatted: formatDateTime(c.createdAt),

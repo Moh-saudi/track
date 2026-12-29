@@ -385,6 +385,13 @@ export async function GET(req: NextRequest) {
           createdBy: { select: { id: true, fullName: true, email: true, role: true } },
           subCommittee: { select: { id: true, name: true } },
           specialties: { select: { specialty: { select: { id: true, name: true } } } },
+          reviewers: {
+            where: { status: { not: "RECUSED" } },
+            select: {
+              doctor: { select: { name: true } },
+              user: { select: { fullName: true } },
+            },
+          },
         },
         take: 5000,
       }).catch((e) => {
