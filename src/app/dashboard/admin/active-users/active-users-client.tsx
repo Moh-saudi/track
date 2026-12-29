@@ -53,13 +53,13 @@ export function ActiveUsersClient({ initialUsers }: Props) {
   const [roleFilter, setRoleFilter] = useState("ALL");
   const [refreshing, setRefreshing] = useState(false);
 
-  // Auto-refresh every 2 minutes only when tab is visible to conserve bandwidth
+  // Auto-refresh every 5 minutes only when tab is visible to conserve Fluid Active CPU
   useEffect(() => {
     const timer = setInterval(() => {
       if (typeof document !== "undefined" && document.visibilityState === "visible") {
         router.refresh();
       }
-    }, 2 * 60 * 1000);
+    }, 5 * 60 * 1000);
     return () => clearInterval(timer);
   }, [router]);
 

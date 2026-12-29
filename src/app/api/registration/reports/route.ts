@@ -6,6 +6,10 @@ import { ensureSchemaMigrated } from "@/lib/db-migrate";
 import { OFFICIAL_PROSECUTIONS_LIST } from "@/lib/constants/prosecutions";
 import { EGYPT_GOVERNORATES } from "@/lib/constants/governorates";
 
+const REPORTS_CACHE_TTL_MS = 60 * 1000;
+const reportsCache: Map<string, { at: number; body: any }> =
+  (globalThis as any).__regReportsCache || ((globalThis as any).__regReportsCache = new Map());
+
 export async function GET(req: NextRequest) {
   try {
     const searchParams = req.nextUrl.searchParams;
@@ -17,6 +21,15 @@ export async function GET(req: NextRequest) {
     const allowedRoles = ["REGISTRATION_CLERK", "ADMIN", "FOLLOW_UP_OFFICER", "RISK_OFFICER", "SUPREME_SUPERVISOR"];
     if (!allowedRoles.includes(user.role)) {
       return NextResponse.json({ error: "غير مصرح لك بالاطلاع على تقارير وإحصائيات قيد السجلات" }, { status: 403 });
+    }
+
+    // كاش خفيف لمدة 60 ثانية لتقليل استهلاك Fluid Active CPU على Vercel عند تكرار فتح التقارير
+    const cacheKey = `${user.role}:${currentUserId}:${req.nextUrl.search}`;
+    const cached = reportsCache.get(cacheKey);
+    if (cached && Date.now() - cached.at < REPORTS_CACHE_TTL_MS) {
+      return NextResponse.json(cached.body, {
+        headers: { "Cache-Control": "private, max-age=30" },
+      });
     }
 
     await ensureSchemaMigrated();
@@ -419,15 +432,17 @@ export async function GET(req: NextRequest) {
         },
       }).catch(() => []),
       prisma.auditLog.findMany({
+        where: {
+          action: { in: ["ROUTE_TO_SUBCOMMITTEE", "ASSIGN_EXAMINER", "UPDATE"] },
+        },
         select: {
           userId: true,
           action: true,
           entityType: true,
           entityId: true,
-          afterData: true,
           createdAt: true,
         },
-        take: 20000,
+        take: 15000,
       }).catch(() => []),
       prisma.caseAction.findMany({
         select: {
@@ -533,7 +548,14 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    // منع تضخيم عدّاد ASSIGN_EXAMINER (تعيين 3 أطباء لنفس القضية يُحسب قضية واحدة وليس 3)
+    // منع تضخيم عدّاد ASSIGN_EXAMINER عبر ربط كل CaseReviewer بـ caseId (بدون جلب JSON ثقيل من AuditLog)
+    const reviewerCaseRows = await prisma.caseReviewer
+      .findMany({ select: { id: true, caseId: true } })
+      .catch(() => []);
+    const reviewerToCase = new Map<string, string>(
+      (reviewerCaseRows as Array<{ id: string; caseId: string }>).map((r) => [r.id, r.caseId])
+    );
+
     const seenAssignCase = new Set<string>();
     const seenAssignCaseToday = new Set<string>();
 
@@ -541,7 +563,7 @@ export async function GET(req: NextRequest) {
       if (!log.userId || !inSelectedPeriod(log.createdAt)) continue;
       const isToday = log.createdAt && new Date(log.createdAt) >= todayStart;
       if (log.action === "ASSIGN_EXAMINER") {
-        const caseId = (log.afterData as any)?.caseId || log.entityId;
+        const caseId = reviewerToCase.get(log.entityId) || log.entityId;
         const key = `${log.userId}:${caseId}`;
         if (!seenAssignCase.has(key)) {
           seenAssignCase.add(key);
@@ -757,7 +779,7 @@ export async function GET(req: NextRequest) {
       collectionRate: totalAmount > 0 ? Number(((paidAmount / totalAmount) * 100).toFixed(1)) : 0,
     };
 
-    return NextResponse.json({
+    const responsePayload = {
       metrics: {
         globalTotalCases, // إجمالي بدون فلتر وبدون مراحل
         myTotalCases,
@@ -785,6 +807,15 @@ export async function GET(req: NextRequest) {
         name: user.name || user.fullName || user.email,
         role: user.role,
       },
+    };
+
+    if (reportsCache.size > 30) {
+      reportsCache.clear();
+    }
+    reportsCache.set(cacheKey, { at: Date.now(), body: responsePayload });
+
+    return NextResponse.json(responsePayload, {
+      headers: { "Cache-Control": "private, max-age=30" },
     });
   } catch (err: any) {
     console.error("GET /api/registration/reports fatal error:", err);

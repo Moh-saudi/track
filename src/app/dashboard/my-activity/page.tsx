@@ -102,7 +102,7 @@ export default async function MyActivityPage() {
   weekStart.setDate(weekStart.getDate() - 6);
   const monthStart = new Date(todayStart.getFullYear(), todayStart.getMonth(), 1);
 
-  const [users, cases, actions, decisions, logs] = await Promise.all([
+  const [users, cases, actions, decisions, logs, reviewerCaseRows] = await Promise.all([
     isSupervisor
       ? prisma.user.findMany({
           select: { id: true, fullName: true, email: true, role: true, active: true },
@@ -126,11 +126,15 @@ export default async function MyActivityPage() {
     }),
     prisma.auditLog.findMany({
       where: isSupervisor
-        ? { action: { in: ["ROUTE_TO_SUBCOMMITTEE", "ASSIGN_EXAMINER", "UPDATE", "CREATE"] } }
-        : { userId: currentUserId, action: { in: ["ROUTE_TO_SUBCOMMITTEE", "ASSIGN_EXAMINER", "UPDATE", "CREATE"] } },
-      select: { userId: true, action: true, entityType: true, entityId: true, afterData: true, createdAt: true },
+        ? { action: { in: ["ROUTE_TO_SUBCOMMITTEE", "ASSIGN_EXAMINER", "UPDATE"] } }
+        : { userId: currentUserId, action: { in: ["ROUTE_TO_SUBCOMMITTEE", "ASSIGN_EXAMINER", "UPDATE"] } },
+      select: { userId: true, action: true, entityType: true, entityId: true, createdAt: true },
+    }),
+    prisma.caseReviewer.findMany({
+      select: { id: true, caseId: true },
     }),
   ]);
+  const reviewerToCase = new Map(reviewerCaseRows.map((r) => [r.id, r.caseId]));
 
   // حساب إحصائيات كل موظف حسب نوع المهمة
   const byUser = new Map<
@@ -178,7 +182,7 @@ export default async function MyActivityPage() {
     if (!l.userId) continue;
     const bucket = ensureUser(l.userId);
     if (l.action === "ASSIGN_EXAMINER") {
-      const caseId = (l.afterData as any)?.caseId || l.entityId;
+      const caseId = reviewerToCase.get(l.entityId) || l.entityId;
       const d = l.createdAt ? new Date(l.createdAt) : null;
       const totalKey = `${l.userId}:${caseId}`;
       if (!seenAssignCase.has(totalKey)) {
