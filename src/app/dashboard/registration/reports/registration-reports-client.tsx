@@ -1046,10 +1046,20 @@ export default function RegistrationReportsPage() {
       nextBasis = "updatedAt";
       setDateBasis("updatedAt");
     }
+    const clearYearMonth = shortcut === "TODAY" || shortcut === "YESTERDAY";
+    if (clearYearMonth) {
+      setReportYear("ALL");
+      setReportMonth("ALL");
+    }
     if (shortcut !== "ALL") {
       setActiveTab("cases"); // إظهار السجلات التفصيلية فوراً للتقرير المطلوب
     }
-    fetchReport({ startDate: newStart, endDate: newEnd, dateBasis: nextBasis });
+    fetchReport({
+      startDate: newStart,
+      endDate: newEnd,
+      dateBasis: nextBasis,
+      ...(clearYearMonth ? { reportYear: "ALL", reportMonth: "ALL" } : {}),
+    });
   }
 
   // تقرير شهري مخصص لشهر وسنة معينة
@@ -2054,6 +2064,30 @@ export default function RegistrationReportsPage() {
                 <Eye className="w-4 h-4 text-teal-300" />
                 <span>استعراض السجلات التفصيلية فوراً ({formatNumber(data?.cases.length)})</span>
               </button>
+
+              <div className="inline-flex items-center gap-1 bg-white border border-teal-200 p-1 rounded-xl">
+                {(
+                  [
+                    { key: "TODAY", label: "اليوم" },
+                    { key: "YESTERDAY", label: "أمس" },
+                    { key: "THIS_MONTH", label: "هذا الشهر" },
+                    { key: "LAST_MONTH", label: "الشهر الماضي" },
+                  ] as const
+                ).map((btn) => (
+                  <button
+                    key={btn.key}
+                    type="button"
+                    onClick={() => applyDateShortcut(btn.key)}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                      dateShortcut === btn.key
+                        ? "bg-teal-700 text-white shadow-xs"
+                        : "text-teal-900 hover:bg-teal-50"
+                    }`}
+                  >
+                    {btn.label}
+                  </button>
+                ))}
+              </div>
 
               <button
                 type="button"
