@@ -87,6 +87,8 @@ interface CaseItem {
   updatedAt?: string;
   createdBy: { id: string; fullName: string; email: string; role: string };
   subCommittee: { id: string; name: string } | null;
+  assignedAt?: string | null;
+  routedByName?: string | null;
   reviewers?: Array<{ doctor?: { name: string } | null; user?: { fullName: string } | null }>;
 }
 
@@ -1239,6 +1241,8 @@ export default function RegistrationReportsPage() {
         { header: "اسم الشاكي", key: "complainantName", width: 130, align: "right" },
         { header: "اسم المشكو في حقه", key: "respondentName", width: 130, align: "right" },
         { header: "اللجنة الفرعية", key: "subCommittee", width: 120, align: "center" },
+        { header: "تاريخ التوجيه للجنة", key: "assignedAtFormatted", width: 110, align: "center" },
+        { header: "الموظف الذي وجّه السجل", key: "routedByName", width: 130, align: "center" },
         { header: "أطباء اللجنة الفرعية", key: "doctors", width: 200, align: "right" },
         { header: "المرحلة الحالية", key: "statusLabel", width: 140, align: "center" },
         { header: "الموظف المسجل", key: "createdByName", width: 120, align: "center" },
@@ -1269,6 +1273,8 @@ export default function RegistrationReportsPage() {
           complainantName: c.complainantName || "—",
           respondentName: c.respondentName || "—",
           subCommittee: c.subCommittee?.name || "لم تحدد بعد",
+          assignedAtFormatted: c.assignedAt ? formatDateTime(c.assignedAt) : "—",
+          routedByName: c.routedByName || "—",
           doctors:
             Array.from(
               new Set(
@@ -2879,7 +2885,14 @@ export default function RegistrationReportsPage() {
                               {c.respondentName || "—"}
                             </td>
                             <td className="text-xs text-slate-700">
-                              {c.subCommittee?.name || "لم تحدد"}
+                              <span className="font-semibold block">{c.subCommittee?.name || "لم تحدد"}</span>
+                              {(c.assignedAt || c.routedByName) && (
+                                <span className="text-[10px] text-teal-800 block mt-0.5 leading-tight">
+                                  {c.assignedAt ? `التوجيه: ${formatDate(c.assignedAt)}` : ""}
+                                  {c.assignedAt && c.routedByName ? " • " : ""}
+                                  {c.routedByName ? `الموجِّه: ${c.routedByName}` : ""}
+                                </span>
+                              )}
                             </td>
                             <td className="text-xs">
                               <span className="font-bold text-slate-900 print:text-[8.5px]">

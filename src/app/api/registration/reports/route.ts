@@ -400,6 +400,7 @@ export async function GET(req: NextRequest) {
           partialProsecution: true,
           partialProsecutionId: true,
           incomingDate: true,
+          assignedAt: true,
           attachmentsCount: true,
           status: true,
           createdAt: true,
@@ -591,8 +592,16 @@ export async function GET(req: NextRequest) {
 
     const seenAssignCase = new Set<string>();
     const seenAssignCaseToday = new Set<string>();
+    const latestRouteByCase = new Map<string, { userId: string; createdAt: Date }>();
 
     for (const log of rawAuditLogs || []) {
+      if (log.userId && log.action === "ROUTE_TO_SUBCOMMITTEE") {
+        const prev = latestRouteByCase.get(log.entityId);
+        const dt = new Date(log.createdAt);
+        if (!prev || dt > prev.createdAt) {
+          latestRouteByCase.set(log.entityId, { userId: log.userId, createdAt: dt });
+        }
+      }
       if (!log.userId || !inSelectedPeriod(log.createdAt)) continue;
       const isToday = log.createdAt && new Date(log.createdAt) >= todayStart;
       if (log.action === "ASSIGN_EXAMINER") {
@@ -812,6 +821,21 @@ export async function GET(req: NextRequest) {
       collectionRate: totalAmount > 0 ? Number(((paidAmount / totalAmount) * 100).toFixed(1)) : 0,
     };
 
+    const userNameById = new Map<string, string>(
+      ((usersList || []) as Array<{ id: string; fullName?: string | null; email?: string | null }>).map((u) => [
+        u.id,
+        u.fullName || u.email || "—",
+      ])
+    );
+    const enrichedCases = filteredCases.map((c: any) => {
+      const routeLog = latestRouteByCase.get(c.id);
+      return {
+        ...c,
+        assignedAt: c.assignedAt || (routeLog ? routeLog.createdAt : null),
+        routedByName: routeLog ? userNameById.get(routeLog.userId) || null : null,
+      };
+    });
+
     const responsePayload = {
       metrics: {
         globalTotalCases, // إجمالي بدون فلتر وبدون مراحل
@@ -834,7 +858,7 @@ export async function GET(req: NextRequest) {
       subCommitteesList,
       governoratesList: EGYPT_GOVERNORATES,
       realYearsMetadata,
-      cases: filteredCases,
+      cases: enrichedCases,
       currentUser: {
         id: currentUserId,
         name: user.name || user.fullName || user.email,
