@@ -236,7 +236,7 @@ export default function RegistrationReportsPage() {
   const [respondentName, setRespondentName] = useState("");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
-  const [dateBasis, setDateBasis] = useState<"caseYear" | "incomingDate" | "createdAt">("caseYear");
+  const [dateBasis, setDateBasis] = useState<"caseYear" | "incomingDate" | "createdAt" | "assignedAt">("caseYear");
   const [reportYear, setReportYear] = useState("ALL");
   const [reportMonth, setReportMonth] = useState("ALL");
   const [showCustomDateRange, setShowCustomDateRange] = useState(false);
@@ -541,6 +541,8 @@ export default function RegistrationReportsPage() {
         ? "سنة قيد القضية"
         : dateBasis === "incomingDate"
         ? "تاريخ الوارد"
+        : dateBasis === "assignedAt"
+        ? "تاريخ التوجيه للجنة الفرعية"
         : "تاريخ التسجيل بالمنظومة";
     parts.push(`الأساس: ${basisLabel}`);
 
@@ -603,7 +605,7 @@ export default function RegistrationReportsPage() {
     respondentName?: string;
     startDate?: string;
     endDate?: string;
-    dateBasis?: "incomingDate" | "createdAt" | "caseYear";
+    dateBasis?: "incomingDate" | "createdAt" | "caseYear" | "assignedAt";
     createdById?: string;
     incomingNumber?: string;
     prosecutionCaseNumber?: string;
@@ -1066,7 +1068,7 @@ export default function RegistrationReportsPage() {
   }
 
   // تغيير أساس وتصنيف التاريخ
-  function changeDateBasis(newBasis: "incomingDate" | "createdAt" | "caseYear") {
+  function changeDateBasis(newBasis: "incomingDate" | "createdAt" | "caseYear" | "assignedAt") {
     setDateBasis(newBasis);
     fetchReport({ dateBasis: newBasis });
   }
@@ -1652,6 +1654,7 @@ export default function RegistrationReportsPage() {
                 >
                   <option value="caseYear">📅 عام قيد القضية / المحضر / الشكوى (سنة القضية)</option>
                   <option value="incomingDate">📥 تاريخ استلام وقيد سجل الوارد (تاريخ الوارد)</option>
+                  <option value="assignedAt">🧭 تاريخ التوجيه والإحالة للجنة الفرعية</option>
                   <option value="createdAt">💻 تاريخ ووقت القيد الإلكتروني بالمنظومة</option>
                 </select>
                 <span className="text-[10px] text-teal-300/80 mt-1 block">

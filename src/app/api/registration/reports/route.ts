@@ -35,7 +35,7 @@ export async function GET(req: NextRequest) {
     await ensureSchemaMigrated();
     const startDateStr = searchParams.get("startDate");
     const endDateStr = searchParams.get("endDate");
-    const dateBasis = (searchParams.get("dateBasis") || "incomingDate") as "incomingDate" | "createdAt" | "caseYear";
+    const dateBasis = (searchParams.get("dateBasis") || "incomingDate") as "incomingDate" | "createdAt" | "caseYear" | "assignedAt";
     const prosecutionId = searchParams.get("prosecutionId");
     const partialProsecutionId = searchParams.get("partialProsecutionId");
     const registrationType = searchParams.get("registrationType");
@@ -297,6 +297,8 @@ export async function GET(req: NextRequest) {
                 ],
               },
             ];
+          } else if (dateBasis === "assignedAt") {
+            where.assignedAt = { gte: startD, lte: endD };
           } else {
             where.createdAt = { gte: startD, lte: endD };
           }
@@ -329,6 +331,8 @@ export async function GET(req: NextRequest) {
             ],
           },
         ];
+      } else if (dateBasis === "assignedAt") {
+        where.assignedAt = dateCond;
       } else {
         where.createdAt = dateCond;
       }

@@ -423,45 +423,31 @@ export default async function SubCommitteeCaseDetail({ params }: { params: Promi
           {/* ══════════════════════════════════════════════════════════════════════ */}
           {/* بطاقة الانتقال للمرحلة الثانية (صفحة التقرير الطبي المستقلة)            */}
           {/* ══════════════════════════════════════════════════════════════════════ */}
-          <div className={`p-6 rounded-2xl border transition-all ${
-            hasMeetingDate
-              ? "bg-gradient-to-br from-teal-50 to-emerald-50/40 border-teal-200 shadow-sm"
-              : "bg-slate-50 border-slate-200 text-slate-400"
-          }`}>
+          <div className="p-6 rounded-2xl border transition-all bg-gradient-to-br from-teal-50 to-emerald-50/40 border-teal-200 shadow-sm">
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
-                  <FileText className={`w-5 h-5 ${hasMeetingDate ? "text-teal-700" : "text-slate-400"}`} />
-                  <h3 className={`text-sm font-bold font-heading ${hasMeetingDate ? "text-slate-900" : "text-slate-500"}`}>
+                  <FileText className="w-5 h-5 text-teal-700" />
+                  <h3 className="text-sm font-bold font-heading text-slate-900">
                     المرحلة الثانية: مداولة الجلسة وإعداد التقرير الطبي وتوصيف الخطأ
                   </h3>
                 </div>
                 <p className="text-xs text-slate-600 max-w-lg leading-relaxed">
-                  {hasMeetingDate
-                    ? canEdit
+                  {canEdit
+                    ? hasMeetingDate
                       ? "تم استيفاء المرحلة الأولى وجدولة الجلسة بنجاح. يمكنك الآن الانتقال للصفحة المستقلة الخاصة بتحرير التقرير الطبي والرفع للجنة العليا."
-                      : "تم اعتماد التقرير ورفعه رسمياً للجنة العليا. يمكنك استعراض التقرير المعتمد في وضع القراءة والاطلاع فقط."
-                    : "تتطلب المنظومة أولاً جدولة وتأكيد موعد انعقاد الجلسة في هذه الصفحة ليتم فتح رابط المرحلة الثانية."}
+                      : "يمكنك الانتقال مباشرةً لتحرير التقرير الطبي والرفع للجنة العليا (تنبيه: لم يُحفظ تاريخ انعقاد الجلسة بعد — يمكنك حفظه من الأعلى أو استكمال التقرير الآن)."
+                    : "تم اعتماد التقرير ورفعه رسمياً للجنة العليا. يمكنك استعراض التقرير المعتمد في وضع القراءة والاطلاع فقط."}
                 </p>
               </div>
 
-              {hasMeetingDate ? (
-                <Link
-                  href={`/dashboard/subcommittee/${caseRecord.id}/report`}
-                  className="btn-primary text-xs px-5 py-2.5 inline-flex items-center gap-2 shrink-0 shadow-sm"
-                >
-                  <span>{canEdit ? "الانتقال لصفحة التقرير الطبي لتحريره" : "عرض التقرير الطبي المعتمد (للاطلاع فقط)"}</span>
-                  <ArrowLeft className="w-4 h-4" />
-                </Link>
-              ) : (
-                <button
-                  type="button"
-                  disabled
-                  className="btn-secondary text-xs px-5 py-2.5 inline-flex items-center gap-2 shrink-0 opacity-60 cursor-not-allowed"
-                >
-                  <span>بانتظار حفظ تاريخ انعقاد الجلسة أعلاه</span>
-                </button>
-              )}
+              <Link
+                href={`/dashboard/subcommittee/${caseRecord.id}/report`}
+                className="btn-primary text-xs px-5 py-2.5 inline-flex items-center gap-2 shrink-0 shadow-sm"
+              >
+                <span>{canEdit ? "الانتقال لصفحة التقرير الطبي لتحريره" : "عرض التقرير الطبي المعتمد (للاطلاع فقط)"}</span>
+                <ArrowLeft className="w-4 h-4" />
+              </Link>
             </div>
           </div>
 
