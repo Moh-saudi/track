@@ -236,7 +236,7 @@ export default function RegistrationReportsPage() {
   const [respondentName, setRespondentName] = useState("");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
-  const [dateBasis, setDateBasis] = useState<"caseYear" | "incomingDate" | "createdAt" | "assignedAt">("caseYear");
+  const [dateBasis, setDateBasis] = useState<"caseYear" | "incomingDate" | "createdAt" | "assignedAt" | "updatedAt">("caseYear");
   const [reportYear, setReportYear] = useState("ALL");
   const [reportMonth, setReportMonth] = useState("ALL");
   const [showCustomDateRange, setShowCustomDateRange] = useState(false);
@@ -543,6 +543,8 @@ export default function RegistrationReportsPage() {
         ? "تاريخ الوارد"
         : dateBasis === "assignedAt"
         ? "تاريخ التوجيه للجنة الفرعية"
+        : dateBasis === "updatedAt"
+        ? "تاريخ أي حركة/تحديث (شامل التوجيه والفحص والتعديل)"
         : "تاريخ التسجيل بالمنظومة";
     parts.push(`الأساس: ${basisLabel}`);
 
@@ -605,7 +607,7 @@ export default function RegistrationReportsPage() {
     respondentName?: string;
     startDate?: string;
     endDate?: string;
-    dateBasis?: "incomingDate" | "createdAt" | "caseYear" | "assignedAt";
+    dateBasis?: "incomingDate" | "createdAt" | "caseYear" | "assignedAt" | "updatedAt";
     createdById?: string;
     incomingNumber?: string;
     prosecutionCaseNumber?: string;
@@ -1039,10 +1041,15 @@ export default function RegistrationReportsPage() {
 
     setStartDate(newStart);
     setEndDate(newEnd);
+    let nextBasis = dateBasis;
+    if ((shortcut === "TODAY" || shortcut === "YESTERDAY") && dateBasis === "caseYear" && subCommitteeId !== "ALL") {
+      nextBasis = "updatedAt";
+      setDateBasis("updatedAt");
+    }
     if (shortcut !== "ALL") {
       setActiveTab("cases"); // إظهار السجلات التفصيلية فوراً للتقرير المطلوب
     }
-    fetchReport({ startDate: newStart, endDate: newEnd });
+    fetchReport({ startDate: newStart, endDate: newEnd, dateBasis: nextBasis });
   }
 
   // تقرير شهري مخصص لشهر وسنة معينة
@@ -1068,7 +1075,7 @@ export default function RegistrationReportsPage() {
   }
 
   // تغيير أساس وتصنيف التاريخ
-  function changeDateBasis(newBasis: "incomingDate" | "createdAt" | "caseYear" | "assignedAt") {
+  function changeDateBasis(newBasis: "incomingDate" | "createdAt" | "caseYear" | "assignedAt" | "updatedAt") {
     setDateBasis(newBasis);
     fetchReport({ dateBasis: newBasis });
   }
@@ -1655,6 +1662,7 @@ export default function RegistrationReportsPage() {
                   <option value="caseYear">📅 عام قيد القضية / المحضر / الشكوى (سنة القضية)</option>
                   <option value="incomingDate">📥 تاريخ استلام وقيد سجل الوارد (تاريخ الوارد)</option>
                   <option value="assignedAt">🧭 تاريخ التوجيه والإحالة للجنة الفرعية</option>
+                  <option value="updatedAt">⚡ تاريخ أي حركة/تحديث (قيد أو توجيه أو فحص أو تعديل)</option>
                   <option value="createdAt">💻 تاريخ ووقت القيد الإلكتروني بالمنظومة</option>
                 </select>
                 <span className="text-[10px] text-teal-300/80 mt-1 block">
